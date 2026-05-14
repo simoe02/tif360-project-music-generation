@@ -10,10 +10,6 @@ from data_utils import plot_spectogram
 TRACK_DURATION = 30
 SAMPLING_RATE = 44100
 
-# TODO: Add mel transform params as input
-# TODO: Maybe precompute mel spectrograms
-
-
 class PrecomputedFMASpectrogramDataset(Dataset):
     def __init__(self, precomputed_dir: Path = Path("data/precomputed")) -> None:
         super().__init__()
@@ -32,6 +28,7 @@ class PrecomputedFMASpectrogramDataset(Dataset):
         plot_spectogram(spec.numpy())
 
 
+# No precompution. Probably not use anymore.
 class FMASpectrogramDataset(Dataset):
     """
     Dataset of spectrograms from FMA dataset. Stores paths to .mp3 files and converts
