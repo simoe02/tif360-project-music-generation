@@ -21,10 +21,7 @@ def mel_to_waveform(
         mel_scale='slaney'
     )
 
-    griffin_lim = T.GriffinLim(
-        n_fft=n_fft,
-        hop_length=hop_length
-    )
+    griffin_lim = T.GriffinLim(n_fft=n_fft, hop_length=hop_length)
 
     mel_denormalized = (mel_spec * std) + mean  # invert normalization
 
@@ -37,6 +34,5 @@ def mel_to_waveform(
     if save:
         sf.write("waveform.wav", waveform, sample_rate)
         print("Saved waveform.wav")
-    
     
     return waveform
