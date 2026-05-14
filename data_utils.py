@@ -100,20 +100,22 @@ def precompute_spectrograms(
     """
     Precomputes spectrograms and stores in output_dir.
     """
+    # TODO: Add parameters for mel transform.
+    
     mel_transform = torchaudio.transforms.MelSpectrogram(
         sample_rate=target_sr,
         n_fft=1024,
         hop_length=256,
         n_mels=128,
-        norm='slaney',
-        mel_scale='slaney',
+        norm='slaney', # To be able to use griffin_lim
+        mel_scale='slaney', # To be able to use griffin_lim
     )
     
     db_transform  = torchaudio.transforms.AmplitudeToDB()
-    resampler     = torchaudio.transforms.Resample(SAMPLING_RATE, target_sr)
+    resampler = torchaudio.transforms.Resample(SAMPLING_RATE, target_sr)
 
     samples_per_clip = clip_duration * target_sr
-    num_clips        = TRACK_DURATION // clip_duration
+    num_clips = TRACK_DURATION // clip_duration
 
     paths = find_tracks_from_genre(genres, verify=False)
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -121,7 +123,7 @@ def precompute_spectrograms(
     skipped = 0
 
     for path in tqdm(paths, desc="Precomputing"):
-        # Verification step
+        # Verify .mp3 files
         try:
             waveform, sr = torchaudio.load(path)
         except Exception:
@@ -135,8 +137,8 @@ def precompute_spectrograms(
             waveform = resampler(waveform)
 
         for clip_idx in range(num_clips):
-            start  = clip_idx * samples_per_clip
-            clip   = waveform[start : start + samples_per_clip]
+            start = clip_idx * samples_per_clip
+            clip = waveform[start : start + samples_per_clip]
 
             # Pad clip if necessary
             if clip.shape[0] < samples_per_clip:
@@ -148,8 +150,8 @@ def precompute_spectrograms(
             mel = db_transform(mel)
 
             mean = mel.mean()
-            std  = mel.std().clamp(min=1e-6) # To avoid NaN (1/0 = inf)
-            mel  = (mel - mean) / std
+            std = mel.std().clamp(min=1e-6) # To avoid NaN (1/0 = inf)
+            mel = (mel - mean) / std
 
             # Named after the source file + clip index
             out_path = output_dir / f"{path.stem}_clip{clip_idx:02d}.pt"

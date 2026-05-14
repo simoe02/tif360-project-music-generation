@@ -4,7 +4,7 @@ import numpy as np
 import torchaudio
 import torch
 
-from utils import plot_spectogram
+from data_utils import plot_spectogram
 
 # Constants from FMA Dataset
 TRACK_DURATION = 30
@@ -13,10 +13,29 @@ SAMPLING_RATE = 44100
 # TODO: Add mel transform params as input
 # TODO: Maybe precompute mel spectrograms
 
+
+class PrecomputedFMASpectrogramDataset(Dataset):
+    def __init__(self, precomputed_dir: Path = Path("data/precomputed")) -> None:
+        super().__init__()
+        self.files = sorted(precomputed_dir.glob("*.pt"))
+
+    def __getitem__(self, index: int) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+        data = torch.load(self.files[index], weights_only=True)
+        return data["mel"], data["mean"], data["std"]
+
+    def __len__(self) -> int:
+        return len(self.files)
+    
+    def plot_example(self) -> None:
+        idx = np.random.randint(len(self))
+        spec, _, _ = self[idx]
+        plot_spectogram(spec.numpy())
+
+
 class FMASpectrogramDataset(Dataset):
     """
-    Dataset of spectrograms from FMA dataset. Stores paths to .mp3 files and convers
-    to mel spectrograms when called.
+    Dataset of spectrograms from FMA dataset. Stores paths to .mp3 files and converts
+    to mel spectrograms when called (Slow).
     """
     def __init__(self,
             paths: list[Path],
@@ -73,11 +92,12 @@ class FMASpectrogramDataset(Dataset):
             waveform = torch.nn.functional.pad(waveform, (0, padding))
 
         mel_spec = self.mel_transform(waveform)
+        mel_spec = mel_spec.clamp(min=1e-6) # To avoid NaN (log(0) = inf)
         mel_spec = self.db_transform(mel_spec)
         
         # Normalize
         mean = mel_spec.mean()
-        std = mel_spec.std()
+        std  = mel_spec.std().clamp(min=1e-6) # To avoid NaN (1/0 = inf)
         mel_spec = (mel_spec - mean) / std
 
         return mel_spec, mean, std
