@@ -101,6 +101,7 @@ def precompute_spectrograms(
     Precomputes spectrograms and stores in output_dir.
     """
     # TODO: Add parameters for mel transform.
+    # TODO: Maybe add overlapping clips
     
     mel_transform = torchaudio.transforms.MelSpectrogram(
         sample_rate=target_sr,
@@ -146,7 +147,7 @@ def precompute_spectrograms(
                 clip = torch.nn.functional.pad(clip, (0, padding))
 
             mel = mel_transform(clip)
-            mel = mel.clamp(min=1e-6) # To avoid NaN (log(0) = inf)
+            mel = mel.clamp(min=1e-9) # To avoid NaN (log(0) = inf)
             mel = db_transform(mel)
 
             mean = mel.mean()
