@@ -12,3 +12,7 @@ wheels/
 # Data
 data
 precomputed
+waveform.wav
+
+# Old files
+old
