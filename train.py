@@ -1,10 +1,10 @@
 import torch
 import time
 
-from torch.utils.data import DataLoader
+from torch.utils.data import DataLoader, Dataset
 from tqdm import tqdm
 
-from train_utils import TrainConfig, load_checkpoint, kl_weight_at_epoch, save_checkpoint
+from train_utils import VAEConfig, load_checkpoint, kl_weight_at_epoch, save_checkpoint, get_device
 from vae import SpectrogramVAE
 
 def run_epoch(
@@ -14,7 +14,7 @@ def run_epoch(
     kl_weight: float,
     device: torch.device,
     grad_clip: float,
-    desc: str,
+    desc: str
 ) -> dict[str, float]:
     """
     Runs one full pass over `loader`.
@@ -58,29 +58,49 @@ def run_epoch(
             bar.set_postfix(
                 loss=f"{total.item():.4f}",
                 recon=f"{recon_l.item():.4f}",
-                kl=f"{kl_l.item():.4f}",
+                kl=f"{kl_l.item():.4f}"
             )
 
     return {
         "loss":  total_loss_sum / n_batches,
         "recon": recon_loss_sum / n_batches,
-        "kl":    kl_loss_sum / n_batches,
+        "kl":    kl_loss_sum / n_batches
     }
 
 
 def train(
     model: SpectrogramVAE, 
     optimiser: torch.optim.Optimizer, 
-    train_loader: DataLoader, 
-    val_loader: DataLoader,
-    cfg: TrainConfig = TrainConfig(),
+    train_set: Dataset, 
+    val_set: Dataset,
+    cfg: VAEConfig = VAEConfig(),
     device: torch.device | None = None
 ) -> SpectrogramVAE:
-    start_epoch   = 0
-    best_val_loss = float("inf")
-
+    
     if device is None:
         device = next(model.parameters()).device
+
+    train_loader = DataLoader(
+        train_set,
+        batch_size=cfg.batch_size,
+        shuffle=True,
+        num_workers=cfg.num_workers,
+        pin_memory=(device.type=="cuda"), # Only helps for cuda
+        persistent_workers=(cfg.num_workers > 0),
+        drop_last=True # Keeps batch size constant
+    )
+
+    val_loader = DataLoader(
+        val_set,
+        batch_size=cfg.batch_size,
+        shuffle=False,
+        num_workers=cfg.num_workers,
+        pin_memory=(device.type=="cuda"),
+        persistent_workers=(cfg.num_workers > 0)
+    )
+    
+    start_epoch   = 0
+    best_val_loss = float("inf")
 
     if cfg.resume_from is not None:
         start_epoch, best_val_loss = load_checkpoint(
@@ -95,11 +115,11 @@ def train(
 
         train_metrics = run_epoch(
             model, train_loader, optimiser, kl_w, device, cfg.grad_clip,
-            desc=f"Epoch {epoch+1:>4}/{cfg.epochs} [train]",
+            desc=f"Epoch {epoch+1:>4}/{cfg.epochs} [train]"
         )
         val_metrics = run_epoch(
             model, val_loader, None, kl_w, device, cfg.grad_clip,
-            desc=f"Epoch {epoch+1:>4}/{cfg.epochs} [val]  ",
+            desc=f"Epoch {epoch+1:>4}/{cfg.epochs} [val]  "
         )
 
         elapsed = time.time() - t_start
@@ -117,7 +137,7 @@ def train(
         # Save latest checkpoint every epoch
         save_checkpoint(
             cfg.checkpoint_dir / "latest.pt",
-            model, optimiser, epoch, best_val_loss, cfg,
+            model, optimiser, epoch, best_val_loss, cfg
         )
 
         # Save best checkpoint
@@ -125,9 +145,48 @@ def train(
             best_val_loss = val_metrics["loss"]
             save_checkpoint(
                 cfg.checkpoint_dir / "best.pt",
-                model, optimiser, epoch, best_val_loss, cfg,
+                model, optimiser, epoch, best_val_loss, cfg
             )
             print(f"   New best val loss: {best_val_loss:.4f} — saved best.pt")
 
     print(f"\nTraining complete. Best val loss: {best_val_loss:.4f}")
     return model
+
+# Run to train model
+if __name__ == "__main__":
+    from torch.utils.data import random_split
+    from dataset import PrecomputedFMASpectrogramDataset
+    from train_utils import get_device
+    
+    cfg = VAEConfig(
+        genres             = ["classical", "instrumental"],
+        base_channels      = 32,
+        latent_channels    = 4,
+        epochs             = 50,
+        batch_size         = 8,
+        learning_rate      = 1e-4,
+        weight_decay       = 1e-5,
+        kl_weight_start    = 1e-5,
+        kl_weight_end      = 5e-4,
+        kl_warmup_epochs   = 5,
+        num_workers        = 2
+    )
+
+    dataset = PrecomputedFMASpectrogramDataset(cfg.precomputed_dir)
+
+    data_fracs = [1 - cfg.val_fraction - cfg.test_fraction, cfg.val_fraction, cfg.test_fraction]
+    train_set, val_set, test_set = random_split(dataset, data_fracs)
+
+    device = get_device()
+    model = SpectrogramVAE(
+        base_channels=cfg.base_channels, 
+        latent_channels=cfg.latent_channels
+    ).to(device)
+
+    optimiser = torch.optim.AdamW(
+        model.parameters(),
+        lr=cfg.learning_rate,
+        weight_decay=cfg.weight_decay
+    )
+
+    train(model, optimiser, train_set, val_set, cfg)

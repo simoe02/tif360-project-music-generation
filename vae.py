@@ -2,7 +2,6 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-
 class ResBlock(nn.Module):
     """
     Residual block (pre-norm activation) with a skip connection:
@@ -21,7 +20,7 @@ class ResBlock(nn.Module):
             nn.Conv2d(channels, channels, 3, padding=1, bias=False), # Bias does nothing because of Groupnorm
             nn.GroupNorm(groups, channels),
             nn.GELU(),
-            nn.Conv2d(channels, channels, 3, padding=1, bias=False),
+            nn.Conv2d(channels, channels, 3, padding=1, bias=False)
         )
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
@@ -41,7 +40,7 @@ class DownBlock(nn.Module):
         self.conv = nn.Sequential(
             nn.Conv2d(in_ch, out_ch, 1, bias=False),
             ResBlock(out_ch), # Maybe add GELE and GN after
-            nn.Conv2d(out_ch, out_ch, 3, stride=2, padding=1, bias=False),
+            nn.Conv2d(out_ch, out_ch, 3, stride=2, padding=1, bias=False)
         )
         
     def forward(self, x: torch.Tensor) -> torch.Tensor:
@@ -61,7 +60,7 @@ class UpBlock(nn.Module):
         self.conv = nn.Sequential(
             nn.Upsample(scale_factor=2, mode="bilinear", align_corners=False),
             nn.Conv2d(in_ch, out_ch, 1, bias=False),
-            ResBlock(out_ch),
+            ResBlock(out_ch)
         )
         
     def forward(self, x: torch.Tensor) -> torch.Tensor:
@@ -86,7 +85,7 @@ class Encoder(nn.Module):
             DownBlock(1,   C),    # -> (B, C, H/2, W/2)
             DownBlock(C,   C*2),  # -> (B, 2C, H/4, W/4)
             DownBlock(C*2, C*4),  # -> (B, 4C, H/8, W/8)
-            ResBlock(C*4),        # extra ResBlock at bottleneck
+            ResBlock(C*4)         # extra ResBlock at bottleneck
         )
 
         # Proj to C_lat
@@ -114,13 +113,13 @@ class Decoder(nn.Module):
             ResBlock(C*4),        # -> (B, 4C, H/8, W/8)
             UpBlock(C*4, C*2),    # -> (B, 2C, H/4, W/4)
             UpBlock(C*2, C),      # -> (B, C, H/2, W/2)
-            UpBlock(C,   C),      # -> (B, C, H, W)
+            UpBlock(C,   C)       # -> (B, C, H, W)
         )
 
         self.head = nn.Sequential(
             nn.GroupNorm(min(32, C), C),
             nn.GELU(),
-            nn.Conv2d(C, 1, 3, padding=1), # -> (B, 1, H, W) (Reconstructed spectrograms)
+            nn.Conv2d(C, 1, 3, padding=1)  # -> (B, 1, H, W) (Reconstructed spectrograms)
         )
 
     def forward(self, z: torch.Tensor) -> torch.Tensor:
@@ -199,7 +198,7 @@ class SpectrogramVAE(nn.Module):
         self,
         latent_shape: tuple[int, int, int],
         n: int = 1,
-        device: str = "cpu",
+        device: str = "cpu"
     ) -> torch.Tensor:
         """
         Sample n spectrograms from the prior N(0, I).
@@ -216,11 +215,19 @@ class SpectrogramVAE(nn.Module):
         mu, _ = self.encoder(x)
         return mu
 
-# Sanity check
+    
 if __name__ == "__main__":
+    from train_utils import VAEConfig
+    from torchinfo import summary
+    
+    cfg = VAEConfig()
+    model = SpectrogramVAE(base_channels=cfg.base_channels, latent_channels=cfg.latent_channels)
+    
     H, W = 128, 431
-
-    model = SpectrogramVAE(base_channels=32, latent_channels=4)
+    
+    summary(model, input_size=(cfg.batch_size, 1, H, W))
+    print()
+    
     x = torch.randn(4, 1, H, W)
 
     total, recon_l, kl_l, recon = model.loss(x)
@@ -234,6 +241,4 @@ if __name__ == "__main__":
 
     sample = model.sample(latent_shape=(4, H//8, W//8), n=2)
     print(f"Sampled: {sample.shape}")
-
-    n_params = sum(p.numel() for p in model.parameters() if p.requires_grad)
-    print(f"Parameters: {n_params:,}")
+    

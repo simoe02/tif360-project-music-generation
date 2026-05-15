@@ -8,6 +8,8 @@ import librosa
 from pathlib import Path
 from tqdm import tqdm
 
+from train_utils import VAEConfig
+
 SAMPLING_RATE = 44100
 TRACK_DURATION = 30        
 
@@ -92,25 +94,31 @@ def verify_paths(paths: list[Path]) -> list[Path]:
 
 
 def precompute_spectrograms(
-    genres: list[str], 
-    clip_duration: int = 5, 
-    target_sr: int = 22050,
-    fma_dir: Path = Path("data"),
-    output_dir: Path = Path("precomputed")
+    cfg: VAEConfig
 ) -> None:
     """
     Precomputes spectrograms and stores in output_dir.
     """
-    # TODO: Add parameters for mel transform.
     # TODO: Maybe add overlapping clips
+    # TODO: Return mean and std
+    
+    genres = cfg.genres
+    clip_duration = cfg.clip_duration
+    target_sr = cfg.target_sr
+    n_fft = cfg.n_fft
+    hop_length = cfg.hop_length
+    n_mels = cfg.n_mels
+    data_dir = cfg.data_dir
+    output_dir = cfg.precomputed_dir
+    
     
     mel_transform = torchaudio.transforms.MelSpectrogram(
         sample_rate=target_sr,
-        n_fft=1024,
-        hop_length=256,
-        n_mels=128,
+        n_fft=n_fft,
+        hop_length=hop_length,
+        n_mels=n_mels,
         norm='slaney', # To be able to use griffin_lim
-        mel_scale='slaney', # To be able to use griffin_lim
+        mel_scale='slaney' # To be able to use griffin_lim
     )
     
     db_transform  = torchaudio.transforms.AmplitudeToDB()
@@ -119,7 +127,7 @@ def precompute_spectrograms(
     samples_per_clip = clip_duration * target_sr
     num_clips = TRACK_DURATION // clip_duration
 
-    paths = find_tracks_from_genre(genres, fma_dir=fma_dir, verify=False)
+    paths = find_tracks_from_genre(genres, fma_dir=data_dir, verify=False)
     output_dir.mkdir(parents=True, exist_ok=True)
     
     skipped = 0
@@ -178,6 +186,12 @@ def plot_spectogram(spec: np.ndarray, sr: int = 22050, hop_length: int = 256) ->
     plt.tight_layout()
     plt.show()
     
+    
 if __name__ == "__main__":
-    precompute_spectrograms(["classical", "instrumental"])
+    from train_utils import VAEConfig
+    cfg = VAEConfig(
+        genres=["classical", "instrumental"]
+    )
+    
+    precompute_spectrograms(cfg)
     

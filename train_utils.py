@@ -5,7 +5,7 @@ from pathlib import Path
 from dataclasses import dataclass, field
 
 @dataclass
-class TrainConfig:
+class VAEConfig:
     """
     Config class for keeping track of configuration parameters during training of different models.
     """
@@ -15,6 +15,11 @@ class TrainConfig:
     target_sr: int             = 22050
     val_fraction: float        = 0.1
     test_fraction: float       = 0.1
+    n_fft: int                 = 1024
+    hop_length: int            = 256
+    n_mels: int                = 128
+    data_dir: Path             = Path("data")
+    precomputed_dir: Path      = Path("precomputed")
     # TODO: Add configs for mel transform
 
     # Model
@@ -52,7 +57,7 @@ def get_device() -> torch.device:
     return device
 
 
-def kl_weight_at_epoch(epoch: int, cfg: TrainConfig) -> float:
+def kl_weight_at_epoch(epoch: int, cfg: VAEConfig) -> float:
     """
     Linear KL annealing.
     """
@@ -68,7 +73,7 @@ def save_checkpoint(
     optimiser: torch.optim.Optimizer,
     epoch: int,
     best_val_loss: float,
-    cfg: TrainConfig,
+    cfg: VAEConfig
 ) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     torch.save({
@@ -76,7 +81,7 @@ def save_checkpoint(
         "model":          model.state_dict(),
         "optimiser":      optimiser.state_dict(),
         "best_val_loss":  best_val_loss,
-        "config":         cfg,
+        "config":         cfg
     }, path)
 
 
@@ -84,7 +89,7 @@ def load_checkpoint(
     path: Path,
     model: nn.Module,
     optimiser: torch.optim.Optimizer,
-    device: torch.device,
+    device: torch.device
 ) -> tuple[int, float]:
     """
     Returns (start_epoch, best_val_loss).
@@ -96,6 +101,5 @@ def load_checkpoint(
     return checkpoint["epoch"] + 1, checkpoint["best_val_loss"]
 
 if __name__ == "__main__":
-    path = Path("checkpoints/best.pt")
-    checkpoint = torch.load(path, map_location=torch.device("cpu"), weights_only=False)
-    print(checkpoint["best_val_loss"])
+    pass
+    

@@ -14,6 +14,26 @@ class PrecomputedFMASpectrogramDataset(Dataset):
     def __init__(self, precomputed_dir: Path = Path("data/precomputed")) -> None:
         super().__init__()
         self.files = sorted(precomputed_dir.glob("*.pt"))
+        self.dataset_mean, self.dataset_std = self._compute_dataset_stats()
+
+    def _compute_dataset_stats(self) -> tuple[torch.Tensor, torch.Tensor]:
+        cache_path = self.files[0].parent / "dataset_stats.pt"
+
+        if cache_path.exists():
+            stats = torch.load(cache_path, weights_only=True)
+            return stats["mean"], stats["std"]
+
+        means, stds = [], []
+        for f in self.files:
+            data = torch.load(f, weights_only=True)
+            means.append(data["mean"])
+            stds.append(data["std"])
+
+        dataset_mean = torch.stack(means).mean()
+        dataset_std  = torch.stack(stds).mean()  # mean of stds, not completely correct but fine
+
+        torch.save({"mean": dataset_mean, "std": dataset_std}, cache_path)
+        return dataset_mean, dataset_std
 
     def __getitem__(self, index: int) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
         data = torch.load(self.files[index], weights_only=True)
@@ -109,3 +129,6 @@ class FMASpectrogramDataset(Dataset):
         
         plot_spectogram(spec.numpy())
 
+
+if __name__ == "__main__":
+    data = PrecomputedFMASpectrogramDataset(precomputed_dir=Path("precomputed"))
