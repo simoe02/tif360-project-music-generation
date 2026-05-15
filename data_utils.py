@@ -46,7 +46,7 @@ def find_tracks_from_genre(
         if any(g in genre_ids for g in genre_list):
             matching_tracks.append(track_id)
 
-    audio_root = fma_dir / "fma_medium"
+    audio_root = fma_dir / "fma_medium" / "fma_medium"
 
     paths = []
 
@@ -95,6 +95,7 @@ def precompute_spectrograms(
     genres: list[str], 
     clip_duration: int = 5, 
     target_sr: int = 22050,
+    fma_dir: Path = Path("data"),
     output_dir: Path = Path("precomputed")
 ) -> None:
     """
@@ -118,7 +119,7 @@ def precompute_spectrograms(
     samples_per_clip = clip_duration * target_sr
     num_clips = TRACK_DURATION // clip_duration
 
-    paths = find_tracks_from_genre(genres, verify=False)
+    paths = find_tracks_from_genre(genres, fma_dir=fma_dir, verify=False)
     output_dir.mkdir(parents=True, exist_ok=True)
     
     skipped = 0
@@ -160,9 +161,6 @@ def precompute_spectrograms(
 
     print(f"Done. Skipped {skipped} corrupt files.")
     print(f"Saved {len(paths)-skipped} clips to {output_dir}")
-
-if __name__ == "__main__":
-    precompute_spectrograms(["classical", "instrumental"])
     
     
 def plot_spectogram(spec: np.ndarray, sr: int = 22050, hop_length: int = 256) -> None:
@@ -179,3 +177,7 @@ def plot_spectogram(spec: np.ndarray, sr: int = 22050, hop_length: int = 256) ->
     plt.title("Mel Spectrogram")
     plt.tight_layout()
     plt.show()
+    
+if __name__ == "__main__":
+    precompute_spectrograms(["classical", "instrumental"])
+    

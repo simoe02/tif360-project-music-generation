@@ -94,3 +94,8 @@ def load_checkpoint(
     model.load_state_dict(checkpoint["model"])
     optimiser.load_state_dict(checkpoint["optimiser"])
     return checkpoint["epoch"] + 1, checkpoint["best_val_loss"]
+
+if __name__ == "__main__":
+    path = Path("checkpoints/best.pt")
+    checkpoint = torch.load(path, map_location=torch.device("cpu"), weights_only=False)
+    print(checkpoint["best_val_loss"])
