@@ -10,19 +10,18 @@ class TrainConfig:
     Config class for keeping track of configuration parameters during training of different models.
     """
     # Data
-    genres: list[str]          = field(default_factory=lambda: ["classical", "instrumental"])
+    genres: list[str]          = field(default_factory=lambda: ["Rock"])
     clip_duration: int         = 5
-    target_sr: int             = 22050
+    target_sr: int             = 44100  # Has to be fixed for use with BigVGAN
+    n_fft: int                 = 2048   # Has to be fixed for use with BigVGAN
+    hop_length: int            = 512    # Has to be fixed for use with BigVGAN
+    n_mels: int                = 128    # Has to be fixed for use with BigVGAN
     val_fraction: float        = 0.1
     test_fraction: float       = 0.1
-    n_fft: int                 = 1024
-    hop_length: int            = 256
-    n_mels: int                = 128
     data_dir: Path             = Path("data")
     precomputed_dir: Path      = Path("precomputed")
-    # TODO: Add configs for mel transform
 
-    # Model
+    # VAE Model
     base_channels: int         = 32
     latent_channels: int       = 4
 
@@ -31,7 +30,7 @@ class TrainConfig:
     batch_size: int            = 8
     learning_rate: float       = 1e-4
     weight_decay: float        = 1e-5
-    grad_clip: float           = 1.0        # max gradient norm; set to 0.0 to disable
+    grad_clip: float           = 1.0     # max gradient norm; set to 0.0 to disable
 
     # KL annealing
     kl_weight_start: float     = 0.0
@@ -40,7 +39,7 @@ class TrainConfig:
 
     # Checkpointing
     checkpoint_dir: Path       = Path("checkpoints")
-    resume_from: Path | None   = None       # path to a .pt checkpoint to resume
+    resume_from: Path | None   = None     # path to a .pt checkpoint to resume
 
     # DataLoader
     num_workers: int           = 2
@@ -73,7 +72,8 @@ def save_checkpoint(
     optimiser: torch.optim.Optimizer,
     epoch: int,
     best_val_loss: float,
-    cfg: TrainConfig
+    cfg: TrainConfig,
+    history: dict
 ) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     torch.save({
@@ -81,7 +81,8 @@ def save_checkpoint(
         "model":          model.state_dict(),
         "optimiser":      optimiser.state_dict(),
         "best_val_loss":  best_val_loss,
-        "config":         cfg
+        "config":         cfg,
+        "history":        history
     }, path)
 
 

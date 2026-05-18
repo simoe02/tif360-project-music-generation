@@ -79,6 +79,16 @@ def train(
     
     if device is None:
         device = next(model.parameters()).device
+        
+    history = {
+        "train_loss":  [],
+        "train_recon": [],
+        "train_kl":    [],
+        "val_loss":    [],
+        "val_recon":   [],
+        "val_kl":      [],
+        "kl_weight":   [],
+    }
 
     train_loader = DataLoader(
         train_set,
@@ -133,11 +143,19 @@ def train(
             f"(recon={val_metrics['recon']:.4f} kl={val_metrics['kl']:.4f}) | "
             f"{elapsed:.1f}s"
         )
+        
+        history["train_loss"].append(train_metrics["loss"])
+        history["train_recon"].append(train_metrics["recon"])
+        history["train_kl"].append(train_metrics["kl"])
+        history["val_loss"].append(val_metrics["loss"])
+        history["val_recon"].append(val_metrics["recon"])
+        history["val_kl"].append(val_metrics["kl"])
+        history["kl_weight"].append(kl_w)
 
         # Save latest checkpoint every epoch
         save_checkpoint(
             cfg.checkpoint_dir / "latest.pt",
-            model, optimiser, epoch, best_val_loss, cfg
+            model, optimiser, epoch, best_val_loss, cfg, history
         )
 
         # Save best checkpoint
@@ -145,7 +163,7 @@ def train(
             best_val_loss = val_metrics["loss"]
             save_checkpoint(
                 cfg.checkpoint_dir / "best.pt",
-                model, optimiser, epoch, best_val_loss, cfg
+                model, optimiser, epoch, best_val_loss, cfg, history
             )
             print(f"   New best val loss: {best_val_loss:.4f} — saved best.pt")
 
@@ -154,7 +172,7 @@ def train(
 
 # Run to train model
 if __name__ == "__main__":
-    from torch.utils.data import random_split
+    from torch.utils.data import random_split, Subset
     from dataset import PrecomputedFMASpectrogramDataset
     from train_utils import get_device
     
@@ -173,13 +191,15 @@ if __name__ == "__main__":
     )
 
     dataset = PrecomputedFMASpectrogramDataset(cfg.precomputed_dir)
+    indices = [i for i in range(0, 100, 1)]
+    dataset = Subset(dataset, indices)
 
     data_fracs = [1 - cfg.val_fraction - cfg.test_fraction, cfg.val_fraction, cfg.test_fraction]
     train_set, val_set, test_set = random_split(dataset, data_fracs)
 
     device = get_device()
     model = SpectrogramVAE(
-        base_channels=cfg.base_channels, 
+        base_channels=cfg.base_channels,
         latent_channels=cfg.latent_channels
     ).to(device)
 

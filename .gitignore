@@ -12,6 +12,7 @@ wheels/
 # Data
 data
 precomputed
+precomputed_classical_instrumental
 waveform.wav
 
 # Old files

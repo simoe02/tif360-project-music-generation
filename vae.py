@@ -169,7 +169,6 @@ class SpectrogramVAE(nn.Module):
 
         return recon, mu, log_var
 
-
     def loss(
         self,
         x: torch.Tensor,
@@ -191,7 +190,6 @@ class SpectrogramVAE(nn.Module):
         total_loss = recon_loss + kl_weight * kl_loss
         
         return total_loss, recon_loss, kl_loss, recon
-
 
     @torch.no_grad()
     def sample(
