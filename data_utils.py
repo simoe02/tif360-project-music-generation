@@ -8,7 +8,7 @@ import librosa
 from pathlib import Path
 from tqdm import tqdm
 
-from train_utils import VAEConfig
+from train_utils import TrainConfig
 
 SAMPLING_RATE = 44100
 TRACK_DURATION = 30        
@@ -94,7 +94,7 @@ def verify_paths(paths: list[Path]) -> list[Path]:
 
 
 def precompute_spectrograms(
-    cfg: VAEConfig
+    cfg: TrainConfig
 ) -> None:
     """
     Precomputes spectrograms and stores in output_dir.
@@ -188,8 +188,8 @@ def plot_spectogram(spec: np.ndarray, sr: int = 22050, hop_length: int = 256) ->
     
     
 if __name__ == "__main__":
-    from train_utils import VAEConfig
-    cfg = VAEConfig(
+    from train_utils import TrainConfig
+    cfg = TrainConfig(
         genres=["classical", "instrumental"]
     )
     

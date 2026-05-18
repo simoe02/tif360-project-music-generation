@@ -217,10 +217,10 @@ class SpectrogramVAE(nn.Module):
 
     
 if __name__ == "__main__":
-    from train_utils import VAEConfig
+    from train_utils import TrainConfig
     from torchinfo import summary
     
-    cfg = VAEConfig()
+    cfg = TrainConfig()
     model = SpectrogramVAE(base_channels=cfg.base_channels, latent_channels=cfg.latent_channels)
     
     H, W = 128, 431

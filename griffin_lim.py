@@ -3,15 +3,15 @@ import soundfile as sf
 from pathlib import Path
 import torch
 
-from train_utils import VAEConfig
+from train_utils import TrainConfig
 
 def mel_to_waveform(
     mel_spec: torch.Tensor, 
     mean: torch.Tensor | float, 
     std: torch.Tensor | float, 
-    cfg: VAEConfig = VAEConfig(),
+    cfg: TrainConfig = TrainConfig(),
     save: bool = False,
-    save_dir: Path = Path("generated tracks")
+    save_dir: Path = Path("generated_tracks")
 ) -> torch.Tensor:
     
     inverse_mel = T.InverseMelScale(
@@ -33,8 +33,7 @@ def mel_to_waveform(
     waveform = griffin_lim(linear_spec_2)
     
     if save:
-        save_path = save_dir / "waveform.wav"
-        sf.write(save_path, waveform, cfg.target_sr)
-        print(f"Saved audio file at {save_path}")
+        sf.write("waveform.wav", waveform, cfg.target_sr)
+        print(f"Saved audio file at {"waveform.wav"}")
     
     return waveform

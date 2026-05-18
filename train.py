@@ -4,7 +4,7 @@ import time
 from torch.utils.data import DataLoader, Dataset
 from tqdm import tqdm
 
-from train_utils import VAEConfig, load_checkpoint, kl_weight_at_epoch, save_checkpoint, get_device
+from train_utils import TrainConfig, load_checkpoint, kl_weight_at_epoch, save_checkpoint, get_device
 from vae import SpectrogramVAE
 
 def run_epoch(
@@ -73,7 +73,7 @@ def train(
     optimiser: torch.optim.Optimizer, 
     train_set: Dataset, 
     val_set: Dataset,
-    cfg: VAEConfig = VAEConfig(),
+    cfg: TrainConfig = TrainConfig(),
     device: torch.device | None = None
 ) -> SpectrogramVAE:
     
@@ -158,7 +158,7 @@ if __name__ == "__main__":
     from dataset import PrecomputedFMASpectrogramDataset
     from train_utils import get_device
     
-    cfg = VAEConfig(
+    cfg = TrainConfig(
         genres             = ["classical", "instrumental"],
         base_channels      = 32,
         latent_channels    = 4,

@@ -5,7 +5,7 @@ from pathlib import Path
 from dataclasses import dataclass, field
 
 @dataclass
-class VAEConfig:
+class TrainConfig:
     """
     Config class for keeping track of configuration parameters during training of different models.
     """
@@ -57,7 +57,7 @@ def get_device() -> torch.device:
     return device
 
 
-def kl_weight_at_epoch(epoch: int, cfg: VAEConfig) -> float:
+def kl_weight_at_epoch(epoch: int, cfg: TrainConfig) -> float:
     """
     Linear KL annealing.
     """
@@ -73,7 +73,7 @@ def save_checkpoint(
     optimiser: torch.optim.Optimizer,
     epoch: int,
     best_val_loss: float,
-    cfg: VAEConfig
+    cfg: TrainConfig
 ) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     torch.save({
