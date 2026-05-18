@@ -11,10 +11,11 @@ wheels/
 
 # Data
 data
-precomputed
-precomputed_classical_instrumental
-precomputed_rock
+precomputed*
 waveform.wav
 
 # Old files
 old
+
+# Test files
+test*

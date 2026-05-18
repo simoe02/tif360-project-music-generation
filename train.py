@@ -1,4 +1,5 @@
 import torch
+import torch.nn as nn
 import time
 
 from torch.utils.data import DataLoader, Dataset
@@ -34,7 +35,7 @@ def run_epoch(
         # Progress bar
         bar = tqdm(loader, desc=desc, leave=False, dynamic_ncols=True)
         
-        for mel_spec, mean, std in bar:
+        for mel_spec in bar:
             # Add channel dim ad move to device
             x = mel_spec.unsqueeze(1).to(device)
 
@@ -45,8 +46,8 @@ def run_epoch(
                 total.backward()
                 
                 # Clip gradients (use if it seems necessary)
-                # if grad_clip > 0.0:
-                #     nn.utils.clip_grad_norm_(model.parameters(), grad_clip)
+                if grad_clip > 0.0:
+                    nn.utils.clip_grad_norm_(model.parameters(), grad_clip)
                 
                 optimiser.step()
 

@@ -10,8 +10,75 @@ from tqdm import tqdm
 
 from train_utils import TrainConfig
 
+# Import BigVGAN and mel transform from cloned repo in local dir
+# If not there run: git clone https://github.com/NVIDIA/BigVGAN.git
+import sys
+_BIGVGAN_DIR = Path(__file__).parent / "BigVGAN"
+if str(_BIGVGAN_DIR) not in sys.path:
+    sys.path.insert(0, str(_BIGVGAN_DIR))
+from meldataset import get_mel_spectrogram
+from bigvgan import BigVGAN
+
+
+# Constants from FMA Dataset
 SAMPLING_RATE = 44100
 TRACK_DURATION = 30        
+
+
+def precompute_spectrograms_new(cfg: TrainConfig) -> None:
+    """
+    Precomputes spectrograms and stores in output_dir. Uses "get_mel_spectrogram" 
+    from BigVGAN for optimal compatability with vocoder.
+    """
+    # TODO: Maybe add overlapping clips
+    
+    # Get params from BigVGAN model
+    model = BigVGAN.from_pretrained(
+        "nvidia/bigvgan_v2_44khz_128band_512x", use_cuda_kernel=False
+    )
+    h = model.h
+    del model  # only needed for h; free the weights
+
+    resampler = torchaudio.transforms.Resample(SAMPLING_RATE, h.sampling_rate)
+    samples_per_clip = cfg.clip_duration * h.sampling_rate
+    num_clips = TRACK_DURATION // cfg.clip_duration
+
+    paths = find_tracks_from_genre(cfg.genres, fma_dir=cfg.data_dir, verify=False)
+    cfg.precomputed_dir.mkdir(parents=True, exist_ok=True)
+
+    skipped = 0
+
+    for path in tqdm(paths, desc="Precomputing"):
+        # Verify
+        try:
+            waveform, sr = torchaudio.load(path)
+        except Exception:
+            skipped += 1
+            continue
+        
+        # Stereo -> Mono
+        waveform = waveform.mean(dim=0)
+        
+        # Make sure sr is correct (should always be)
+        if sr != h.sampling_rate:
+            waveform = resampler(waveform)
+
+        # Make clips
+        for clip_idx in range(num_clips):
+            start = clip_idx * samples_per_clip
+            clip = waveform[start : start + samples_per_clip]
+            
+            # Pad clip if necessary
+            if clip.shape[0] < samples_per_clip:
+                clip = torch.nn.functional.pad(clip, (0, samples_per_clip - clip.shape[0]))
+
+            mel = get_mel_spectrogram(clip.unsqueeze(0), h).squeeze(0)  # (128, ~431)
+
+            out_path = cfg.precomputed_dir / f"{path.stem}_clip{clip_idx:02d}.pt"
+            torch.save(mel, out_path)
+
+    print(f"Done. Skipped {skipped} corrupt files.")
+    print(f"Saved {len(paths)-skipped} clips to {cfg.precomputed_dir}")
 
 def find_tracks_from_genre(
     genres: str | list[str], 
@@ -92,15 +159,12 @@ def verify_paths(paths: list[Path]) -> list[Path]:
     print(f"Verified {len(good)} / {len(good) + len(bad)} files OK")
     return good
 
-
-def precompute_spectrograms(
-    cfg: TrainConfig
-) -> None:
+# Old code before using BigVGAN, not used anymore
+def precompute_spectrograms_old(cfg: TrainConfig) -> None:
     """
     Precomputes spectrograms and stores in output_dir.
     """
     # TODO: Maybe add overlapping clips
-    # TODO: Return mean and std
     
     genres = cfg.genres
     clip_duration = cfg.clip_duration
@@ -171,9 +235,10 @@ def precompute_spectrograms(
     print(f"Saved {len(paths)-skipped} clips to {output_dir}")
     
     
-def plot_spectogram(spec: np.ndarray, sr: int = 22050, hop_length: int = 256) -> None:
+def plot_spectogram(spec: torch.Tensor, sr: int = 44100, hop_length: int = 512) -> None:
+    spec_np = spec.detach().squeeze().numpy()
     librosa.display.specshow(
-        spec,
+        spec_np,
         sr=sr,
         hop_length=hop_length,
         x_axis="time",
@@ -188,10 +253,8 @@ def plot_spectogram(spec: np.ndarray, sr: int = 22050, hop_length: int = 256) ->
     
     
 if __name__ == "__main__":
-    from train_utils import TrainConfig
-    cfg = TrainConfig(
-        genres=["classical", "instrumental"]
-    )
+    # cfg = TrainConfig()
+    # precompute_spectrograms_new(cfg)
     
-    precompute_spectrograms(cfg)
-    
+    paths = find_tracks_from_genre("rock", verify=False)
+    print(paths[0])

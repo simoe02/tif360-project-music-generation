@@ -1,51 +1,58 @@
 from torch.utils.data import Dataset
 from pathlib import Path
+from tqdm import tqdm
 import numpy as np
 import torchaudio
 import torch
 
-from data_utils import plot_spectogram
-
-# Constants from FMA Dataset
-TRACK_DURATION = 30
-SAMPLING_RATE = 44100
+from data_utils import plot_spectogram, TRACK_DURATION, SAMPLING_RATE
 
 class PrecomputedFMASpectrogramDataset(Dataset):
-    def __init__(self, precomputed_dir: Path = Path("data/precomputed")) -> None:
+    def __init__(self, precomputed_dir: Path) -> None:
         super().__init__()
         self.files = sorted(precomputed_dir.glob("*.pt"))
-        self.dataset_mean, self.dataset_std = self._compute_dataset_stats()
-
-    def _compute_dataset_stats(self) -> tuple[torch.Tensor, torch.Tensor]:
-        cache_path = self.files[0].parent / "dataset_stats.pt"
-
-        if cache_path.exists():
-            stats = torch.load(cache_path, weights_only=True)
+        
+        # Filter out the stats file
+        self.files = [f for f in self.files if f.name != "dataset_stats.pt"]
+        
+        self.mean, self.std = self._compute_or_load_stats()
+    
+    def _compute_or_load_stats(self) -> tuple[torch.Tensor, torch.Tensor]:
+        cache = self.files[0].parent / "dataset_stats.pt"
+        
+        if cache.exists():
+            stats = torch.load(cache, weights_only=True)
             return stats["mean"], stats["std"]
 
-        means, stds = [], []
-        for f in self.files:
-            data = torch.load(f, weights_only=True)
-            means.append(data["mean"])
-            stds.append(data["std"])
-
-        dataset_mean = torch.stack(means).mean()
-        dataset_std  = torch.stack(stds).mean()  # mean of stds, not completely correct but fine
-
-        torch.save({"mean": dataset_mean, "std": dataset_std}, cache_path)
-        return dataset_mean, dataset_std
-
-    def __getitem__(self, index: int) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
-        data = torch.load(self.files[index], weights_only=True)
-        return data["mel"], data["mean"], data["std"]
+        # Compute mean and std of whole dataset
+        sums = 0.0
+        squares = 0.0
+        n = 0
+        for f in tqdm(self.files, desc="Computing dataset stats"):
+            mel_spec = torch.load(f, weights_only=True)
+            sums += mel_spec.sum().item()
+            squares += (mel_spec ** 2).sum().item()
+            n += mel_spec.numel()
+            
+        mean = torch.tensor(sums / n)
+        std = torch.tensor((squares / n - mean.item() ** 2) ** 0.5).clamp(min=1e-6)
+        torch.save({"mean": mean, "std": std}, cache)
+        return mean, std
+    
+    def __getitem__(self, index: int) -> torch.Tensor:
+        # print(f"loading {self.files[index]}")
+        mel_spec = torch.load(self.files[index], weights_only=True)
+        
+        # Normalize before return
+        return (mel_spec - self.mean) / self.std
 
     def __len__(self) -> int:
         return len(self.files)
     
     def plot_example(self) -> None:
         idx = np.random.randint(len(self))
-        spec, _, _ = self[idx]
-        plot_spectogram(spec.numpy())
+        spec = self[idx]
+        plot_spectogram(spec.detach().numpy())
 
 
 # No precompution. Probably not use anymore.
@@ -132,3 +139,4 @@ class FMASpectrogramDataset(Dataset):
 
 if __name__ == "__main__":
     data = PrecomputedFMASpectrogramDataset(precomputed_dir=Path("precomputed"))
+    print(len(data))
