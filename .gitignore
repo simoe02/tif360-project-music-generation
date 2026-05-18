@@ -13,6 +13,7 @@ wheels/
 data
 precomputed
 precomputed_classical_instrumental
+precomputed_rock
 waveform.wav
 
 # Old files
