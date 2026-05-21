@@ -19,6 +19,7 @@ class TrainConfig:
     val_fraction: float        = 0.1
     test_fraction: float       = 0.1
     data_dir: Path             = Path("data")
+    use_small: bool            = False
     precomputed_dir: Path      = Path("precomputed")
 
     # VAE Model
@@ -91,15 +92,19 @@ def load_checkpoint(
     model: nn.Module,
     optimiser: torch.optim.Optimizer,
     device: torch.device
-) -> tuple[int, float]:
+) -> tuple[int, float, dict]:
     """
     Returns (start_epoch, best_val_loss).
     """
     print(f"Resuming from {path}")
-    checkpoint = torch.load(path, map_location=device)
+    checkpoint = torch.load(path, map_location=device, weights_only=False)
     model.load_state_dict(checkpoint["model"])
     optimiser.load_state_dict(checkpoint["optimiser"])
-    return checkpoint["epoch"] + 1, checkpoint["best_val_loss"]
+    return (
+        checkpoint["epoch"] + 1, 
+        checkpoint["best_val_loss"], 
+        checkpoint["history"]
+    )
 
 if __name__ == "__main__":
     pass

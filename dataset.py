@@ -52,7 +52,7 @@ class PrecomputedFMASpectrogramDataset(Dataset):
     def plot_example(self) -> None:
         idx = np.random.randint(len(self))
         spec = self[idx]
-        plot_spectogram(spec.detach().numpy())
+        plot_spectogram(spec)
 
 
 # No precompution. Probably not use anymore.

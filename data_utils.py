@@ -25,7 +25,7 @@ SAMPLING_RATE = 44100
 TRACK_DURATION = 30        
 
 
-def precompute_spectrograms_new(cfg: TrainConfig) -> None:
+def precompute_spectrograms(cfg: TrainConfig) -> None:
     """
     Precomputes spectrograms and stores in output_dir. Uses "get_mel_spectrogram" 
     from BigVGAN for optimal compatability with vocoder.
@@ -40,13 +40,25 @@ def precompute_spectrograms_new(cfg: TrainConfig) -> None:
     del model  # only needed for h; free the weights
 
     resampler = torchaudio.transforms.Resample(SAMPLING_RATE, h.sampling_rate)
+    
+    # Ensure clips are devicible by 8 (for BigVGAN)
     samples_per_clip = cfg.clip_duration * h.sampling_rate
+    samples_per_clip = ((samples_per_clip + h.hop_size - 1) // h.hop_size) * h.hop_size
+    target_frames = ((samples_per_clip // h.hop_size) + 7) // 8 * 8
+    samples_per_clip = target_frames * h.hop_size
+    
     num_clips = TRACK_DURATION // cfg.clip_duration
 
-    paths = find_tracks_from_genre(cfg.genres, fma_dir=cfg.data_dir, verify=False)
     cfg.precomputed_dir.mkdir(parents=True, exist_ok=True)
+    
+    if cfg.use_small:
+        audio_root = cfg.data_dir / "fma_small"
+        paths = [path for path in audio_root.rglob("*") if path.is_file()]
+    else:
+        paths = find_tracks_from_genre(cfg.genres, fma_dir=cfg.data_dir, verify=False)
 
     skipped = 0
+    saved = 0
 
     for path in tqdm(paths, desc="Precomputing"):
         # Verify
@@ -58,6 +70,9 @@ def precompute_spectrograms_new(cfg: TrainConfig) -> None:
         
         # Stereo -> Mono
         waveform = waveform.mean(dim=0)
+        
+        # Clamp to aviod warning from get_mel_spectrogram
+        waveform = waveform.clamp(-1.0, 1.0) 
         
         # Make sure sr is correct (should always be)
         if sr != h.sampling_rate:
@@ -72,18 +87,21 @@ def precompute_spectrograms_new(cfg: TrainConfig) -> None:
             if clip.shape[0] < samples_per_clip:
                 clip = torch.nn.functional.pad(clip, (0, samples_per_clip - clip.shape[0]))
 
-            mel = get_mel_spectrogram(clip.unsqueeze(0), h).squeeze(0)  # (128, ~431)
+            mel = get_mel_spectrogram(clip.unsqueeze(0), h).squeeze(0)  # (128, 432)
 
             out_path = cfg.precomputed_dir / f"{path.stem}_clip{clip_idx:02d}.pt"
+            
             torch.save(mel, out_path)
+            saved += 1
 
     print(f"Done. Skipped {skipped} corrupt files.")
-    print(f"Saved {len(paths)-skipped} clips to {cfg.precomputed_dir}")
+    print(f"Saved {saved} clips to {cfg.precomputed_dir}")
 
 def find_tracks_from_genre(
     genres: str | list[str], 
     fma_dir: Path = Path("data"), 
-    verify: bool = True
+    verify: bool = True,
+    use_small: bool = False
 ) -> list[Path]:
     """
     Finds tracks in given genre(s) and outputs list of paths to .mp3 file.
@@ -253,8 +271,8 @@ def plot_spectogram(spec: torch.Tensor, sr: int = 44100, hop_length: int = 512) 
     
     
 if __name__ == "__main__":
-    # cfg = TrainConfig()
-    # precompute_spectrograms_new(cfg)
+    cfg = TrainConfig(precomputed_dir=Path("precomputed small"), use_small=True)
+    precompute_spectrograms(cfg)
     
-    paths = find_tracks_from_genre("rock", verify=False)
-    print(paths[0])
+    # paths = find_tracks_from_genre("rock", verify=False)
+    # print(paths[0])
