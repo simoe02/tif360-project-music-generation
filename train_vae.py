@@ -1,5 +1,6 @@
 import torch
 import torch.nn as nn
+from pathlib import Path
 import time
 
 from torch.utils.data import DataLoader, Dataset
@@ -75,7 +76,8 @@ def train(
     train_set: Dataset, 
     val_set: Dataset,
     cfg: TrainConfig = TrainConfig(),
-    device: torch.device | None = None
+    device: torch.device | None = None,
+    resume_from: Path | None = None
 ) -> SpectrogramVAE:
     
     if device is None:
@@ -113,14 +115,14 @@ def train(
     start_epoch   = 0
     best_val_loss = float("inf")
 
-    if cfg.resume_from is not None:
-        start_epoch, best_val_loss = load_checkpoint(
-            cfg.resume_from, model, optimiser, device
+    if resume_from is not None:
+        start_epoch, best_val_loss, history = load_checkpoint(
+            resume_from, model, optimiser, device
         )
 
     print(f"\nStarting training for {cfg.epochs} epochs\n{'─' * 60}")
 
-    for epoch in range(start_epoch, cfg.epochs):
+    for epoch in range(start_epoch, cfg.epochs+start_epoch):
         kl_w    = kl_weight_at_epoch(epoch, cfg)
         t_start = time.time()
 
@@ -136,7 +138,7 @@ def train(
         elapsed = time.time() - t_start
 
         print(
-            f"Epoch {epoch+1:>4}/{cfg.epochs} | "
+            f"Epoch {epoch+1:>4}/{cfg.epochs+start_epoch} | "
             f"kl_w={kl_w:.2e} | "
             f"train loss={train_metrics['loss']:.4f} "
             f"(recon={train_metrics['recon']:.4f} kl={train_metrics['kl']:.4f}) | "
@@ -177,19 +179,28 @@ if __name__ == "__main__":
     from dataset import PrecomputedFMASpectrogramDataset
     from train_utils import get_device
     
-    cfg = TrainConfig(
-        genres             = ["classical", "instrumental"],
-        base_channels      = 32,
-        latent_channels    = 4,
-        epochs             = 50,
-        batch_size         = 8,
-        learning_rate      = 1e-4,
-        weight_decay       = 1e-5,
-        kl_weight_start    = 1e-5,
-        kl_weight_end      = 5e-4,
-        kl_warmup_epochs   = 5,
-        num_workers        = 2
-    )
+    # cfg = TrainConfig(
+    #     genres             = ["classical", "instrumental"],
+    #     base_channels      = 32,
+    #     latent_channels    = 4,
+    #     epochs             = 50,
+    #     batch_size         = 8,
+    #     learning_rate      = 1e-4,
+    #     weight_decay       = 1e-5,
+    #     kl_weight_start    = 1e-5,
+    #     kl_weight_end      = 5e-4,
+    #     kl_warmup_epochs   = 5,
+    #     num_workers        = 2
+    # )
+    
+    device = torch.device("cpu")
+    
+    best = torch.load("checkpoints/best_260519.pt", map_location=device, weights_only=False)
+    cfg = best["config"]
+    cfg.data_dir = Path("data")
+    cfg.precomputed_dir = Path("precomputed")
+    cfg.checkpoint_dir = Path("checkpoints")
+    cfg.batch_size = 8
 
     dataset = PrecomputedFMASpectrogramDataset(cfg.precomputed_dir)
     indices = [i for i in range(0, 100, 1)]
@@ -199,6 +210,7 @@ if __name__ == "__main__":
     train_set, val_set, test_set = random_split(dataset, data_fracs)
 
     device = get_device()
+    
     model = SpectrogramVAE(
         base_channels=cfg.base_channels,
         latent_channels=cfg.latent_channels
@@ -210,4 +222,11 @@ if __name__ == "__main__":
         weight_decay=cfg.weight_decay
     )
 
-    train(model, optimiser, train_set, val_set, cfg)
+    train(
+        model, 
+        optimiser, 
+        train_set, 
+        val_set, 
+        cfg, 
+        resume_from=Path("checkpoints/best_260519.pt")
+    )
