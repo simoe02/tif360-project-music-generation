@@ -13,6 +13,7 @@ wheels/
 data
 precomputed*
 waveform.wav
+generated tracks
 
 # Old files
 old
