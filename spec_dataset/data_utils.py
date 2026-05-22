@@ -13,12 +13,11 @@ from specVAE.train_utils import VAEConfig
 # Import BigVGAN and mel transform from cloned repo in local dir
 # If not there run: git clone https://github.com/NVIDIA/BigVGAN.git
 import sys
-_BIGVGAN_DIR = Path(__file__).parent / "BigVGAN"
+_BIGVGAN_DIR = Path(__file__).parent.parent / "BigVGAN"
 if str(_BIGVGAN_DIR) not in sys.path:
     sys.path.insert(0, str(_BIGVGAN_DIR))
 from meldataset import get_mel_spectrogram
 from bigvgan import BigVGAN
-
 
 # Constants from FMA Dataset
 SAMPLING_RATE = 44100
