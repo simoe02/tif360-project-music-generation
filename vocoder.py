@@ -4,7 +4,7 @@ import soundfile as sf
 from pathlib import Path
 
 import torchaudio.transforms as T
-from train_utils import TrainConfig
+from specVAE.train_utils import VAEConfig
 
 class BigVGANVocoder:
     """
@@ -66,7 +66,7 @@ def mel_to_waveform(
     mel_spec: torch.Tensor, 
     mean: torch.Tensor | float, 
     std: torch.Tensor | float, 
-    cfg: TrainConfig = TrainConfig(),
+    cfg: VAEConfig = VAEConfig(),
     save: bool = False,
     save_dir: Path = Path("generated_tracks")
 ) -> torch.Tensor:

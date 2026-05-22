@@ -8,7 +8,7 @@ import librosa
 from pathlib import Path
 from tqdm import tqdm
 
-from train_utils import TrainConfig
+from specVAE.train_utils import VAEConfig
 
 # Import BigVGAN and mel transform from cloned repo in local dir
 # If not there run: git clone https://github.com/NVIDIA/BigVGAN.git
@@ -25,7 +25,7 @@ SAMPLING_RATE = 44100
 TRACK_DURATION = 30        
 
 
-def precompute_spectrograms(cfg: TrainConfig) -> None:
+def precompute_spectrograms(cfg: VAEConfig) -> None:
     """
     Precomputes spectrograms and stores in output_dir. Uses "get_mel_spectrogram" 
     from BigVGAN for optimal compatability with vocoder.
@@ -178,7 +178,7 @@ def verify_paths(paths: list[Path]) -> list[Path]:
     return good
 
 # Old code before using BigVGAN, not used anymore
-def precompute_spectrograms_old(cfg: TrainConfig) -> None:
+def precompute_spectrograms_old(cfg: VAEConfig) -> None:
     """
     Precomputes spectrograms and stores in output_dir.
     """
@@ -253,7 +253,7 @@ def precompute_spectrograms_old(cfg: TrainConfig) -> None:
     print(f"Saved {len(paths)-skipped} clips to {output_dir}")
     
     
-def plot_spectogram(spec: torch.Tensor, cfg: TrainConfig) -> None:
+def plot_spectogram(spec: torch.Tensor, cfg: VAEConfig) -> None:
     spec_np = spec.detach().squeeze().numpy()
     
     librosa.display.specshow(
@@ -272,7 +272,7 @@ def plot_spectogram(spec: torch.Tensor, cfg: TrainConfig) -> None:
     
     
 if __name__ == "__main__":
-    cfg = TrainConfig(precomputed_dir=Path("precomputed"))
+    cfg = VAEConfig(precomputed_dir=Path("precomputed"))
     precompute_spectrograms(cfg)
     
     # paths = find_tracks_from_genre("rock", verify=False)

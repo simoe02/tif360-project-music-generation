@@ -5,7 +5,7 @@ import numpy as np
 import torchaudio
 import torch
 
-from data_utils import plot_spectogram, TRACK_DURATION, SAMPLING_RATE
+from spec_dataset.data_utils import plot_spectogram, TRACK_DURATION, SAMPLING_RATE
 
 class PrecomputedFMASpectrogramDataset(Dataset):
     def __init__(self, precomputed_dir: Path) -> None:
