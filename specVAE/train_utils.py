@@ -73,6 +73,7 @@ def save_checkpoint(
     optimiser: torch.optim.Optimizer,
     epoch: int,
     best_val_loss: float,
+    latent_std: float | None,
     cfg: VAEConfig,
     history: dict
 ) -> None:
@@ -82,6 +83,7 @@ def save_checkpoint(
         "model":          model.state_dict(),
         "optimiser":      optimiser.state_dict(),
         "best_val_loss":  best_val_loss,
+        "latent_std":     latent_std,
         "config":         cfg,
         "history":        history
     }, path)

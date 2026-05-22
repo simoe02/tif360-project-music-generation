@@ -158,15 +158,27 @@ def train(
         # Save latest checkpoint every epoch
         save_checkpoint(
             cfg.checkpoint_dir / "latest.pt",
-            model, optimiser, epoch, best_val_loss, cfg, history
+            model, optimiser, epoch, best_val_loss, 
+            None, cfg, history
         )
 
         # Save best checkpoint
         if val_metrics["loss"] < best_val_loss:
             best_val_loss = val_metrics["loss"]
+            
+            # Compute latent_std (maybe use in diffusion later on)
+            model.eval()
+            mus = []
+            with torch.no_grad():
+                for mel_spec in tqdm(train_loader, desc="computing latent_std", leave=False):
+                    x = mel_spec.unsqueeze(1).to(device)
+                    mus.append(model.encode(x).cpu())
+            latent_std = torch.cat(mus).std().item()
+            
             save_checkpoint(
                 cfg.checkpoint_dir / "best.pt",
-                model, optimiser, epoch, best_val_loss, cfg, history
+                model, optimiser, epoch, best_val_loss, 
+                latent_std, cfg, history
             )
             print(f"   New best val loss: {best_val_loss:.4f} — saved best.pt")
 
@@ -175,8 +187,8 @@ def train(
 
 # Run to train model
 if __name__ == "__main__":
-    from torch.utils.data import random_split, Subset
     from spec_dataset.dataset import PrecomputedFMASpectrogramDataset
+    from torch.utils.data import random_split, Subset
     from specVAE.train_utils import get_device
     
     cfg = VAEConfig(
