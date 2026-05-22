@@ -56,8 +56,6 @@ class BigVGANVocoder:
         """
         Denormalizes (and pad) mel spectrogram before passing to vocoder.
         """
-        if clip.shape[0] < samples_per_clip:
-            clip = torch.nn.functional.pad(clip, (0, samples_per_clip - clip.shape[0]))
         return mel_norm * std + mean
 
 
