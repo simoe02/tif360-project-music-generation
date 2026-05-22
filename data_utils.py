@@ -34,14 +34,14 @@ def precompute_spectrograms(cfg: TrainConfig) -> None:
     
     # Get params from BigVGAN model
     model = BigVGAN.from_pretrained(
-        "nvidia/bigvgan_v2_44khz_128band_512x", use_cuda_kernel=False
+        "nvidia/bigvgan_v2_24khz_100band_256x", use_cuda_kernel=False
     )
     h = model.h
     del model  # only needed for h; free the weights
 
     resampler = torchaudio.transforms.Resample(SAMPLING_RATE, h.sampling_rate)
     
-    # Ensure clips are devicible by 8 (for BigVGAN)
+    # Compute samples per clip that is divisible by 8, pad clip later
     samples_per_clip = cfg.clip_duration * h.sampling_rate
     samples_per_clip = ((samples_per_clip + h.hop_size - 1) // h.hop_size) * h.hop_size
     target_frames = ((samples_per_clip // h.hop_size) + 7) // 8 * 8
@@ -71,9 +71,6 @@ def precompute_spectrograms(cfg: TrainConfig) -> None:
         # Stereo -> Mono
         waveform = waveform.mean(dim=0)
         
-        # Clamp to aviod warning from get_mel_spectrogram
-        waveform = waveform.clamp(-1.0, 1.0) 
-        
         # Make sure sr is correct (should always be)
         if sr != h.sampling_rate:
             waveform = resampler(waveform)
@@ -83,9 +80,12 @@ def precompute_spectrograms(cfg: TrainConfig) -> None:
             start = clip_idx * samples_per_clip
             clip = waveform[start : start + samples_per_clip]
             
-            # Pad clip if necessary
+            # Pad clip with silence to samples_per_clip
             if clip.shape[0] < samples_per_clip:
                 clip = torch.nn.functional.pad(clip, (0, samples_per_clip - clip.shape[0]))
+                
+            # Clamp to aviod warning from get_mel_spectrogram
+            clip = clip.clamp(-1.0, 1.0) 
 
             mel = get_mel_spectrogram(clip.unsqueeze(0), h).squeeze(0)  # (128, 432)
 
@@ -253,12 +253,13 @@ def precompute_spectrograms_old(cfg: TrainConfig) -> None:
     print(f"Saved {len(paths)-skipped} clips to {output_dir}")
     
     
-def plot_spectogram(spec: torch.Tensor, sr: int = 44100, hop_length: int = 512) -> None:
+def plot_spectogram(spec: torch.Tensor, cfg: TrainConfig) -> None:
     spec_np = spec.detach().squeeze().numpy()
+    
     librosa.display.specshow(
         spec_np,
-        sr=sr,
-        hop_length=hop_length,
+        sr=cfg.target_sr,
+        hop_length=cfg.hop_length,
         x_axis="time",
         y_axis="mel",
         cmap="magma"
@@ -271,7 +272,7 @@ def plot_spectogram(spec: torch.Tensor, sr: int = 44100, hop_length: int = 512) 
     
     
 if __name__ == "__main__":
-    cfg = TrainConfig(precomputed_dir=Path("precomputed small"), use_small=True)
+    cfg = TrainConfig(precomputed_dir=Path("precomputed"))
     precompute_spectrograms(cfg)
     
     # paths = find_tracks_from_genre("rock", verify=False)

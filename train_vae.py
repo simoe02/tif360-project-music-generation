@@ -179,28 +179,28 @@ if __name__ == "__main__":
     from dataset import PrecomputedFMASpectrogramDataset
     from train_utils import get_device
     
-    # cfg = TrainConfig(
-    #     genres             = ["classical", "instrumental"],
-    #     base_channels      = 32,
-    #     latent_channels    = 4,
-    #     epochs             = 50,
-    #     batch_size         = 8,
-    #     learning_rate      = 1e-4,
-    #     weight_decay       = 1e-5,
-    #     kl_weight_start    = 1e-5,
-    #     kl_weight_end      = 5e-4,
-    #     kl_warmup_epochs   = 5,
-    #     num_workers        = 2
-    # )
+    cfg = TrainConfig(
+        genres             = ["classical", "instrumental"],
+        base_channels      = 32,
+        latent_channels    = 4,
+        epochs             = 50,
+        batch_size         = 4,
+        learning_rate      = 1e-4,
+        weight_decay       = 1e-5,
+        kl_weight_start    = 1e-5,
+        kl_weight_end      = 5e-4,
+        kl_warmup_epochs   = 5,
+        num_workers        = 2
+    )
     
     device = torch.device("cpu")
     
-    best = torch.load("checkpoints/best_260519.pt", map_location=device, weights_only=False)
-    cfg = best["config"]
-    cfg.data_dir = Path("data")
-    cfg.precomputed_dir = Path("precomputed")
-    cfg.checkpoint_dir = Path("checkpoints")
-    cfg.batch_size = 8
+    # best = torch.load("checkpoints/best_260519.pt", map_location=device, weights_only=False)
+    # cfg = best["config"]
+    # cfg.data_dir = Path("data")
+    # cfg.precomputed_dir = Path("precomputed")
+    # cfg.checkpoint_dir = Path("checkpoints")
+    # cfg.batch_size = 8
 
     dataset = PrecomputedFMASpectrogramDataset(cfg.precomputed_dir)
     indices = [i for i in range(0, 100, 1)]
@@ -227,6 +227,5 @@ if __name__ == "__main__":
         optimiser, 
         train_set, 
         val_set, 
-        cfg, 
-        resume_from=Path("checkpoints/best_260519.pt")
+        cfg
     )

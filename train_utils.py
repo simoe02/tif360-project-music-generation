@@ -12,10 +12,10 @@ class TrainConfig:
     # Data
     genres: list[str]          = field(default_factory=lambda: ["Rock"])
     clip_duration: int         = 5
-    target_sr: int             = 44100  # Has to be fixed for use with BigVGAN
-    n_fft: int                 = 2048   # Has to be fixed for use with BigVGAN
-    hop_length: int            = 512    # Has to be fixed for use with BigVGAN
-    n_mels: int                = 128    # Has to be fixed for use with BigVGAN
+    target_sr: int             = 24000  # Has to be fixed for use with BigVGAN
+    n_fft: int                 = 1024   # Has to be fixed for use with BigVGAN
+    hop_length: int            = 256    # Has to be fixed for use with BigVGAN
+    n_mels: int                = 100    # Has to be fixed for use with BigVGAN
     val_fraction: float        = 0.1
     test_fraction: float       = 0.1
     data_dir: Path             = Path("data")

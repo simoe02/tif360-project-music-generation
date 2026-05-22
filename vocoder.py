@@ -20,7 +20,7 @@ class BigVGANVocoder:
         from bigvgan import BigVGAN
 
         self.model = BigVGAN.from_pretrained(
-            "nvidia/bigvgan_v2_44khz_128band_512x",
+            "nvidia/bigvgan_v2_24khz_100band_256x",
             use_cuda_kernel=False,  # set True only if you compiled their CUDA kernels
         )
         self.model.remove_weight_norm()  # important — speeds up inference and matches training
@@ -28,12 +28,7 @@ class BigVGANVocoder:
         self.model.to(device)
         self.device = device
 
-        # BigVGAN params (from nvidia/bigvgan_v2_44khz_128band_512x)
-        self.sample_rate = 44100
-        self.n_fft       = 2048
-        self.hop_length  = 512
-        self.win_length  = 2048
-        self.n_mels      = 128
+        self.sample_rate = self.model.h.sampling_rate
 
     @torch.no_grad()
     def __call__(self, log_mel: torch.Tensor) -> torch.Tensor:
@@ -59,8 +54,10 @@ class BigVGANVocoder:
     @staticmethod
     def denormalize(mel_norm: torch.Tensor, mean: torch.Tensor, std: torch.Tensor) -> torch.Tensor:
         """
-        Denormalizes mel spectrogram before passing to vocoder.
+        Denormalizes (and pad) mel spectrogram before passing to vocoder.
         """
+        if clip.shape[0] < samples_per_clip:
+            clip = torch.nn.functional.pad(clip, (0, samples_per_clip - clip.shape[0]))
         return mel_norm * std + mean
 
 
