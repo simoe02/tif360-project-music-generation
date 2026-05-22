@@ -181,7 +181,7 @@ class SpectrogramVAE(nn.Module):
         """
         recon, mu, log_var = self(x)
 
-        recon_loss = F.mse_loss(recon, x, reduction="mean")
+        recon_loss = F.smooth_l1_loss(recon, x, reduction="mean")
 
         # KL per element, then mean over the whole latent volume
         kl_per_element = -0.5 * (1 + log_var - mu.pow(2) - log_var.exp())
