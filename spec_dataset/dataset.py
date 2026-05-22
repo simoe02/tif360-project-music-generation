@@ -1,7 +1,6 @@
 from torch.utils.data import Dataset
 from pathlib import Path
 from tqdm import tqdm
-import numpy as np
 import torchaudio
 import torch
 
@@ -49,10 +48,10 @@ class PrecomputedFMASpectrogramDataset(Dataset):
     def __len__(self) -> int:
         return len(self.files)
     
-    def plot_example(self) -> None:
-        idx = np.random.randint(len(self))
-        spec = self[idx]
-        plot_spectogram(spec)
+    # def plot_example(self) -> None:
+    #     idx = np.random.randint(len(self))
+    #     spec = self[idx]
+    #     plot_spectogram(spec)
 
 
 # No precompution. Probably not use anymore.
@@ -129,14 +128,12 @@ class FMASpectrogramDataset(Dataset):
     def __len__(self) -> int:
         return len(self.clips)
     
-    def plot_example(self) -> None:
-        idx = np.random.randint(len(self))
-
-        spec, _, _ = self[idx]
-        
-        plot_spectogram(spec.numpy())
+    # def plot_example(self) -> None:
+    #     idx = np.random.randint(len(self))
+    #     spec, _, _ = self[idx]
+    #     plot_spectogram(spec.numpy())
 
 
 if __name__ == "__main__":
-    data = PrecomputedFMASpectrogramDataset(precomputed_dir=Path("precomputed"))
+    data = PrecomputedFMASpectrogramDataset(precomputed_dir=Path("spec_dataset/precomputed"))
     print(len(data))

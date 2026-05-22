@@ -8,8 +8,6 @@ import librosa
 from pathlib import Path
 from tqdm import tqdm
 
-from specVAE.train_utils import VAEConfig
-
 # Import BigVGAN and mel transform from cloned repo in local dir
 # If not there run: git clone https://github.com/NVIDIA/BigVGAN.git
 import sys
@@ -24,7 +22,13 @@ SAMPLING_RATE = 44100
 TRACK_DURATION = 30        
 
 
-def precompute_spectrograms(cfg: VAEConfig) -> None:
+def precompute_spectrograms(
+    clip_duration: float,  
+    genres: list[str], 
+    data_dir: Path = Path("data"),
+    precomputed_dir: Path = Path("spec_dataset/precomputed"), 
+    use_small: bool = False
+) -> None:
     """
     Precomputes spectrograms and stores in output_dir. Uses "get_mel_spectrogram" 
     from BigVGAN for optimal compatability with vocoder.
@@ -41,20 +45,20 @@ def precompute_spectrograms(cfg: VAEConfig) -> None:
     resampler = torchaudio.transforms.Resample(SAMPLING_RATE, h.sampling_rate)
     
     # Compute samples per clip that is divisible by 8, pad clip later
-    samples_per_clip = cfg.clip_duration * h.sampling_rate
+    samples_per_clip = clip_duration * h.sampling_rate
     samples_per_clip = ((samples_per_clip + h.hop_size - 1) // h.hop_size) * h.hop_size
     target_frames = ((samples_per_clip // h.hop_size) + 7) // 8 * 8
     samples_per_clip = target_frames * h.hop_size
     
-    num_clips = TRACK_DURATION // cfg.clip_duration
+    num_clips = TRACK_DURATION // clip_duration
 
-    cfg.precomputed_dir.mkdir(parents=True, exist_ok=True)
+    precomputed_dir.mkdir(parents=True, exist_ok=True)
     
-    if cfg.use_small:
-        audio_root = cfg.data_dir / "fma_small"
+    if use_small:
+        audio_root = data_dir / "fma_small"
         paths = [path for path in audio_root.rglob("*") if path.is_file()]
     else:
-        paths = find_tracks_from_genre(cfg.genres, fma_dir=cfg.data_dir, verify=False)
+        paths = find_tracks_from_genre(genres, fma_dir=data_dir, verify=False)
 
     skipped = 0
     saved = 0
@@ -88,13 +92,13 @@ def precompute_spectrograms(cfg: VAEConfig) -> None:
 
             mel = get_mel_spectrogram(clip.unsqueeze(0), h).squeeze(0)  # (128, 432)
 
-            out_path = cfg.precomputed_dir / f"{path.stem}_clip{clip_idx:02d}.pt"
+            out_path = precomputed_dir / f"{path.stem}_clip{clip_idx:02d}.pt"
             
             torch.save(mel, out_path)
             saved += 1
 
     print(f"Done. Skipped {skipped} corrupt files.")
-    print(f"Saved {saved} clips to {cfg.precomputed_dir}")
+    print(f"Saved {saved} clips to {precomputed_dir}")
 
 def find_tracks_from_genre(
     genres: str | list[str], 
@@ -176,89 +180,14 @@ def verify_paths(paths: list[Path]) -> list[Path]:
     print(f"Verified {len(good)} / {len(good) + len(bad)} files OK")
     return good
 
-# Old code before using BigVGAN, not used anymore
-def precompute_spectrograms_old(cfg: VAEConfig) -> None:
-    """
-    Precomputes spectrograms and stores in output_dir.
-    """
-    # TODO: Maybe add overlapping clips
     
-    genres = cfg.genres
-    clip_duration = cfg.clip_duration
-    target_sr = cfg.target_sr
-    n_fft = cfg.n_fft
-    hop_length = cfg.hop_length
-    n_mels = cfg.n_mels
-    data_dir = cfg.data_dir
-    output_dir = cfg.precomputed_dir
-    
-    
-    mel_transform = torchaudio.transforms.MelSpectrogram(
-        sample_rate=target_sr,
-        n_fft=n_fft,
-        hop_length=hop_length,
-        n_mels=n_mels,
-        norm='slaney', # To be able to use griffin_lim
-        mel_scale='slaney' # To be able to use griffin_lim
-    )
-    
-    db_transform  = torchaudio.transforms.AmplitudeToDB()
-    resampler = torchaudio.transforms.Resample(SAMPLING_RATE, target_sr)
-
-    samples_per_clip = clip_duration * target_sr
-    num_clips = TRACK_DURATION // clip_duration
-
-    paths = find_tracks_from_genre(genres, fma_dir=data_dir, verify=False)
-    output_dir.mkdir(parents=True, exist_ok=True)
-    
-    skipped = 0
-
-    for path in tqdm(paths, desc="Precomputing"):
-        # Verify .mp3 files
-        try:
-            waveform, sr = torchaudio.load(path)
-        except Exception:
-            skipped += 1
-            continue
-        
-        # Stereo -> Mono
-        waveform = waveform.mean(dim=0)
-        
-        if sr != target_sr:
-            waveform = resampler(waveform)
-
-        for clip_idx in range(num_clips):
-            start = clip_idx * samples_per_clip
-            clip = waveform[start : start + samples_per_clip]
-
-            # Pad clip if necessary
-            if clip.shape[0] < samples_per_clip:
-                padding = samples_per_clip - clip.shape[0]
-                clip = torch.nn.functional.pad(clip, (0, padding))
-
-            mel = mel_transform(clip)
-            mel = mel.clamp(min=1e-9) # To avoid NaN (log(0) = inf)
-            mel = db_transform(mel)
-
-            mean = mel.mean()
-            std = mel.std().clamp(min=1e-6) # To avoid NaN (1/0 = inf)
-            mel = (mel - mean) / std
-
-            # Named after the source file + clip index
-            out_path = output_dir / f"{path.stem}_clip{clip_idx:02d}.pt"
-            torch.save({"mel": mel, "mean": mean, "std": std}, out_path)
-
-    print(f"Done. Skipped {skipped} corrupt files.")
-    print(f"Saved {len(paths)-skipped} clips to {output_dir}")
-    
-    
-def plot_spectogram(spec: torch.Tensor, cfg: VAEConfig) -> None:
+def plot_spectogram(spec: torch.Tensor, target_sr: int, hop_length: int) -> None:
     spec_np = spec.detach().squeeze().numpy()
     
     librosa.display.specshow(
         spec_np,
-        sr=cfg.target_sr,
-        hop_length=cfg.hop_length,
+        sr=target_sr,
+        hop_length=hop_length,
         x_axis="time",
         y_axis="mel",
         cmap="magma"
@@ -271,8 +200,10 @@ def plot_spectogram(spec: torch.Tensor, cfg: VAEConfig) -> None:
     
     
 if __name__ == "__main__":
-    cfg = VAEConfig(precomputed_dir=Path("precomputed"))
-    precompute_spectrograms(cfg)
+    precompute_spectrograms(
+        clip_duration=5,
+        genres=["rock"]
+    )
     
     # paths = find_tracks_from_genre("rock", verify=False)
     # print(paths[0])
