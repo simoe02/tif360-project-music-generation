@@ -22,23 +22,32 @@ class DiffusionConfig:
     use_small: bool            = False
     precomputed_dir: Path      = Path("spec_dataset/precomputed")
 
-    # Diffusion model params
-    # base_channels: int         = 32
-    # latent_channels: int       = 4
+    # Diffusion U-Net
+    base_channels: int                  = 32
+    channel_mults: tuple[int, ...]      = (1, 2, 4)
+    attn_stages: tuple[int, ...]        = (2,)
+    time_emb_dim: int                   = 256
+
+    # Diffusion schedule
+    num_timesteps: int         = 1000
+    schedule: str              = "cosine"     # "cosine" or "linear"
+
+    # Path to VAE checkpoint file. If None -> Latent diffusion
+    vae_checkpoint: Path | None = None
 
     # Training
     epochs: int                = 100
-    batch_size: int            = 8
+    batch_size: int            = 8      # Can use higher with latent diffusion?
     learning_rate: float       = 1e-4
     weight_decay: float        = 1e-5
-    grad_clip: float           = 1.0     # max gradient norm; set to 0.0 to disable
+    grad_clip: float           = 1.0
 
     # Checkpointing
     checkpoint_dir: Path       = Path("diffusion/checkpoints")
-    resume_from: Path | None   = None     # path to a .pt checkpoint to resume
+    resume_from: Path | None   = None
 
     # DataLoader
-    num_workers: int           = 2
+    num_workers: int           = 2       # Use higher with larger CPUs
 
 
 def get_device() -> torch.device:
@@ -58,6 +67,7 @@ def save_checkpoint(
     optimiser: torch.optim.Optimizer,
     epoch: int,
     best_val_loss: float,
+    latent_std: float | None,
     cfg: DiffusionConfig,
     history: dict
 ) -> None:
@@ -67,6 +77,7 @@ def save_checkpoint(
         "model":          model.state_dict(),
         "optimiser":      optimiser.state_dict(),
         "best_val_loss":  best_val_loss,
+        "latent_std":     latent_std,
         "config":         cfg,
         "history":        history
     }, path)
@@ -94,4 +105,3 @@ def load_checkpoint(
 
 if __name__ == "__main__":
     pass
-    
