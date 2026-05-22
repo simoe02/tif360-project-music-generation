@@ -19,21 +19,21 @@ def run_epoch(
     desc: str
 ) -> dict[str, float]:
     """
-    Runs one full pass over `loader`.
+    Runs one full pass over dataloader.
     If optimiser is None the pass is treated as validation (no grad).
     Returns a dict of mean losses for the epoch.
     """
     is_train = optimiser is not None
     model.train(is_train)
-    ctx = torch.enable_grad() if is_train else torch.no_grad()
+    grad_or_nograd = torch.enable_grad() if is_train else torch.no_grad()
 
     total_loss_sum = 0
     recon_loss_sum = 0
     kl_loss_sum = 0
     n_batches = 0
 
-    with ctx:
-        # Progress bar
+    with grad_or_nograd:
+        # tqdm progress bar
         bar = tqdm(loader, desc=desc, leave=False, dynamic_ncols=True)
         
         for mel_spec in bar:
@@ -46,7 +46,7 @@ def run_epoch(
                 optimiser.zero_grad()
                 total.backward()
                 
-                # Clip gradients (use if it seems necessary)
+                # Clip gradients
                 if grad_clip > 0.0:
                     nn.utils.clip_grad_norm_(model.parameters(), grad_clip)
                 
@@ -130,6 +130,7 @@ def train(
             model, train_loader, optimiser, kl_w, device, cfg.grad_clip,
             desc=f"Epoch {epoch+1:>4}/{cfg.epochs} [train]"
         )
+        
         val_metrics = run_epoch(
             model, val_loader, None, kl_w, device, cfg.grad_clip,
             desc=f"Epoch {epoch+1:>4}/{cfg.epochs} [val]  "
@@ -215,6 +216,8 @@ if __name__ == "__main__":
     # cfg.batch_size = 8
 
     dataset = PrecomputedFMASpectrogramDataset(cfg.precomputed_dir)
+    
+    # To use small subset for sanity check-training
     indices = [i for i in range(0, 100, 1)]
     dataset = Subset(dataset, indices)
 

@@ -5,10 +5,10 @@ import torch.nn.functional as F
 class ResBlock(nn.Module):
     """
     Residual block (pre-norm activation) with a skip connection:
-        GN -> GELU -> Conv -> GN -> GELU -> Conv -> Skip
+        GN -> GELU -> Conv -> GN -> GELU -> Conv -> + skip
     
-        input shape: (B, channels, input_height, input_width)
-        Output shape: (B, channels, input_height, input_width)    
+        Input shape: (B, C, H, W)
+        Output shape: (B, C, H, W)    
     """
     def __init__(self, channels: int) -> None:
         super().__init__()
@@ -29,10 +29,10 @@ class ResBlock(nn.Module):
 
 class DownBlock(nn.Module):
     """
-    Channel proj -> ResBlock -> Conv with stride
+    Channel proj -> ResBlock -> strided 3x3 Conv
     
-    input shape: (B, in_ch, input_height, input_width)
-    output shape: (B, out_ch, input_height // 2, input_width // 2) # Correct?
+    Input shape: (B, in_ch, H, W)
+    Output shape: (B, out_ch, ceil(H/2), ceil(W/2))
     """
     def __init__(self, in_ch: int, out_ch: int) -> None:
         super().__init__()
@@ -132,11 +132,11 @@ class SpectrogramVAE(nn.Module):
     """
     Final VAE.
 
-    base_channels: determines number of channels in all convolutions. Higher means more
+    base_channels   Determines number of channels in all convolutions. Higher means more
     parameters but maybe better reconstruction.
+    latent_channels Number of channels in the latent space (bottleneck) 
     
-    latent_channels: number of channels in the latent space (bottleneck). 
-    Shape of latent space = (latent_channels, H/8, W/8)
+    Shape of latent space: (latent_channels, H/8, W/8)
     """
     def __init__(self, base_channels: int = 16, latent_channels: int = 4) -> None:
         super().__init__()
@@ -147,7 +147,6 @@ class SpectrogramVAE(nn.Module):
     def reparameterise(self, mu: torch.Tensor, log_var: torch.Tensor) -> torch.Tensor:
         """
         Create latent space. Stochastically if training, deterministically for eval/inference.
-        What makes it a Variational autoencoder
         """
         if self.training:
             std = torch.exp(0.5 * log_var)
