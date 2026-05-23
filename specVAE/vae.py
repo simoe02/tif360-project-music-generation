@@ -180,7 +180,7 @@ class SpectrogramVAE(nn.Module):
         """
         recon, mu, log_var = self(x)
 
-        recon_loss = F.smooth_l1_loss(recon, x, reduction="mean")
+        recon_loss = F.l1_loss(recon, x, reduction="mean")
 
         # KL per element, then mean over the whole latent volume
         kl_per_element = -0.5 * (1 + log_var - mu.pow(2) - log_var.exp())
@@ -212,12 +212,13 @@ class SpectrogramVAE(nn.Module):
         mu, _ = self.encoder(x)
         return mu
 
-    
+# Sanity check
 if __name__ == "__main__":
     from specVAE.train_utils import VAEConfig
     from torchinfo import summary
     
-    cfg = VAEConfig()
+    # 5M param VAE
+    cfg = VAEConfig(base_channels=64, latent_channels=8, batch_size=16)
     model = SpectrogramVAE(base_channels=cfg.base_channels, latent_channels=cfg.latent_channels)
     
     H, W = 100, 472
@@ -225,7 +226,7 @@ if __name__ == "__main__":
     summary(model, input_size=(cfg.batch_size, 1, H, W))
     print()
     
-    x = torch.randn(4, 1, H, W)
+    x = torch.randn(cfg.latent_channels, 1, H, W)
 
     total, recon_l, kl_l, recon = model.loss(x)
 
@@ -236,6 +237,6 @@ if __name__ == "__main__":
     print(f"Recon loss: {recon_l.item():.4f}")
     print(f"KL loss: {kl_l.item():.4f}")
 
-    sample = model.sample(latent_shape=(4, H//8, W//8), n=2)
+    sample = model.sample(latent_shape=(cfg.latent_channels, 13, 59), n=2)
     print(f"Sampled: {sample.shape}")
     
