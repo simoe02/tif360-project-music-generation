@@ -249,30 +249,30 @@ if __name__ == "__main__":
     cfg = DiffusionConfig()
 
     # Pixel-space: noise prediction on raw mel spectrograms (1, 100, 472)
-    print("Pixel-space UNet:")
-    model_px = DiffusionUNet(
-        in_channels=1,
-        base_channels=32,
-        channel_mults=(1, 2, 4),
-        attn_stages=(2,), # attention only at bottleneck
-    )
-    x_px = torch.randn(cfg.batch_size, 1, 100, 472)
+    # print("Pixel-space UNet:")
+    # model_px = DiffusionUNet(
+    #     in_channels=1,
+    #     base_channels=32,
+    #     channel_mults=(1, 2, 4),
+    #     attn_stages=(2,), # attention only at bottleneck
+    # )
+    # x_px = torch.randn(cfg.batch_size, 1, 100, 472)
     t    = torch.randint(0, 1000, (cfg.batch_size,))
-    summary(model_px, input_data=(x_px, t))
+    # summary(model_px, input_data=(x_px, t))
 
-    out_px = model_px(x_px, t)
-    print(f"\nPixel-space output shape: {out_px.shape}  (expect [{cfg.batch_size}, 1, 100, 472])")
+    # out_px = model_px(x_px, t)
+    # print(f"\nPixel-space output shape: {out_px.shape}  (expect [{cfg.batch_size}, 1, 100, 472])")
 
     # Latent-space: noise prediction on VAE latents (latent_channels, 13, 59)
     print()
     print("Latent-space UNet:")
     model_lat = DiffusionUNet(
-        in_channels=4,
-        base_channels=64,
+        in_channels=8,
+        base_channels=128,
         channel_mults=(1, 2),
         attn_stages=(0, 1), # attention at every stage, smaller tensors
     )
-    x_lat = torch.randn(cfg.batch_size, 4, 13, 59)
+    x_lat = torch.randn(cfg.batch_size, 8, 13, 59)
     summary(model_lat, input_data=(x_lat, t))
 
     out_lat = model_lat(x_lat, t)

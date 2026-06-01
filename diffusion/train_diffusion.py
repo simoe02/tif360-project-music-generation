@@ -9,39 +9,7 @@ from tqdm import tqdm
 from specVAE.vae import SpectrogramVAE
 from diffusion.unet import DiffusionUNet
 from diffusion.diffusion_model import Diffusion
-from diffusion.train_utils import DiffusionConfig, get_device, save_checkpoint, load_checkpoint
-
-
-def load_vae_for_latent_diffusion(
-    checkpoint_path: Path,
-    device: torch.device
-) -> tuple[SpectrogramVAE, float, int]:
-    """
-    Load a trained VAE for use in latent diffusion.
-
-    Returns (vae, latent_std, latent_channels). The VAE is frozen, in eval
-    mode, and on the given device.
-    """
-    print(f"Loading VAE from {checkpoint_path}")
-    ckpt = torch.load(checkpoint_path, map_location=device, weights_only=False)
-
-    vae_cfg = ckpt["config"]
-    vae = SpectrogramVAE(
-        base_channels=vae_cfg.base_channels,
-        latent_channels=vae_cfg.latent_channels,
-    )
-    vae.load_state_dict(ckpt["model"])
-    vae.eval()
-    vae.requires_grad_(False)
-    vae.to(device)
-
-    latent_std = ckpt.get("latent_std")
-    if latent_std is None:
-        raise ValueError(
-            "VAE checkpoint has no latent_std."
-        )
-    print(f"   latent_channels = {vae_cfg.latent_channels} | latent_std = {latent_std:.4f}")
-    return vae, latent_std, vae_cfg.latent_channels
+from diffusion.train_utils import DiffusionConfig, load_vae_for_latent_diffusion, get_device, save_checkpoint, load_checkpoint
 
 
 def run_epoch(
@@ -202,24 +170,24 @@ if __name__ == "__main__":
     from spec_dataset.dataset import PrecomputedFMASpectrogramDataset
 
     # Pixel-space diffusion
-    cfg = DiffusionConfig(
-        vae_checkpoint = None,
-        base_channels  = 16,
-        channel_mults  = (1, 2, 4),
-        attn_stages    = (2,),
-        epochs         = 50,
-        batch_size     = 4,
-    )
+    # cfg = DiffusionConfig(
+    #     vae_checkpoint = None,
+    #     base_channels  = 16,
+    #     channel_mults  = (1, 2, 4),
+    #     attn_stages    = (2,),
+    #     epochs         = 50,
+    #     batch_size     = 4,
+    # )
 
     # Latent diffusion
-    # cfg = DiffusionTrainConfig(
-    #     vae_checkpoint = Path("checkpoints/best.pt"),
-    #     base_channels  = 64,
-    #     channel_mults  = (1, 2),
-    #     attn_stages    = (0, 1),
-    #     epochs         = 50,
-    #     batch_size     = 16,
-    # )
+    cfg = DiffusionConfig(
+        vae_checkpoint = Path("specVAE/checkpoints/best_low_kl.pt"),
+        base_channels  = 32,
+        channel_mults  = (1, 2),
+        attn_stages    = (0, 1),
+        epochs         = 50,
+        batch_size     = 16,
+    )
     
     dataset = PrecomputedFMASpectrogramDataset(cfg.precomputed_dir)
     

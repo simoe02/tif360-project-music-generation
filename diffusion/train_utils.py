@@ -3,6 +3,7 @@ import torch.nn as nn
 from pathlib import Path
 
 from dataclasses import dataclass, field
+from specVAE.vae import SpectrogramVAE
 
 @dataclass
 class DiffusionConfig:
@@ -48,6 +49,38 @@ class DiffusionConfig:
 
     # DataLoader
     num_workers: int           = 2       # Use higher with larger CPUs
+
+
+def load_vae_for_latent_diffusion(
+    checkpoint_path: Path,
+    device: torch.device
+) -> tuple[SpectrogramVAE, float, int]:
+    """
+    Load a trained VAE for use in latent diffusion.
+
+    Returns (vae, latent_std, latent_channels). The VAE is frozen, in eval
+    mode, and on the given device.
+    """
+    print(f"Loading VAE from {checkpoint_path}")
+    ckpt = torch.load(checkpoint_path, map_location=device, weights_only=False)
+
+    vae_cfg = ckpt["config"]
+    vae = SpectrogramVAE(
+        base_channels=vae_cfg.base_channels,
+        latent_channels=vae_cfg.latent_channels,
+    )
+    vae.load_state_dict(ckpt["model"])
+    vae.eval()
+    vae.requires_grad_(False)
+    vae.to(device)
+
+    latent_std = ckpt.get("latent_std")
+    if latent_std is None:
+        raise ValueError(
+            "VAE checkpoint has no latent_std."
+        )
+    print(f"   latent_channels = {vae_cfg.latent_channels} | latent_std = {latent_std:.4f}")
+    return vae, latent_std, vae_cfg.latent_channels
 
 
 def get_device() -> torch.device:
