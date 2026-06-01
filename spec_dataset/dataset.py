@@ -127,13 +127,8 @@ class FMASpectrogramDataset(Dataset):
     
     def __len__(self) -> int:
         return len(self.clips)
-    
-    # def plot_example(self) -> None:
-    #     idx = np.random.randint(len(self))
-    #     spec, _, _ = self[idx]
-    #     plot_spectogram(spec.numpy())
 
 
 if __name__ == "__main__":
-    data = PrecomputedFMASpectrogramDataset(precomputed_dir=Path("spec_dataset/precomputed"))
+    data = PrecomputedFMASpectrogramDataset(precomputed_dir=Path("spec_dataset/precomputed_rock"))
     print(len(data))

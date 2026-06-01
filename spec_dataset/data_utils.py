@@ -202,7 +202,9 @@ def plot_spectogram(spec: torch.Tensor, target_sr: int, hop_length: int) -> None
 if __name__ == "__main__":
     precompute_spectrograms(
         clip_duration=5,
-        genres=["rock"]
+        genres=["rock"],
+        use_small=True, 
+        precomputed_dir= Path("spec_dataset/precomputed_small")
     )
     
     # paths = find_tracks_from_genre("rock", verify=False)
