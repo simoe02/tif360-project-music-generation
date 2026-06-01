@@ -181,12 +181,13 @@ if __name__ == "__main__":
 
     # Latent diffusion
     cfg = DiffusionConfig(
-        vae_checkpoint = Path("specVAE/checkpoints/best_low_kl.pt"),
+        vae_checkpoint = Path("specVAE/checkpoints/vae_rock_5M_40epoch_best.pt"),
         base_channels  = 32,
         channel_mults  = (1, 2),
         attn_stages    = (0, 1),
         epochs         = 50,
         batch_size     = 16,
+        precomputed_dir= Path("spec_dataset/precomputed_rock")
     )
     
     dataset = PrecomputedFMASpectrogramDataset(cfg.precomputed_dir)
