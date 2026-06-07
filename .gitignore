@@ -15,6 +15,7 @@ precomputed*
 waveform.wav
 generated tracks
 figures
+*.pt
 
 # BigVGAN
 BigVGAN
