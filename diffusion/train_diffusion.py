@@ -6,7 +6,7 @@ import torch
 import torch.nn as nn
 from torch.utils.data import DataLoader, Dataset
 
-from vae.vae import VAE
+from specVAE.vae import VAE
 from diffusion.train_utils import DiffusionConfig, load_vae_for_latent_diffusion, get_device, save_checkpoint, load_checkpoint
 from diffusion.diffusion_model import Diffusion
 from diffusion.unet import DiffusionUNet

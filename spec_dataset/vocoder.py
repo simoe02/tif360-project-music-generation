@@ -4,7 +4,7 @@ import torch
 import torchaudio.transforms as T
 import soundfile as sf
 
-from vae.train_utils import VAEConfig
+from specVAE.train_utils import VAEConfig
 
 # Import BigVGAN and mel transform from cloned repo in local dir
 # If not there run: git clone https://github.com/NVIDIA/BigVGAN.git

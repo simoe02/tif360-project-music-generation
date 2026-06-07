@@ -213,7 +213,7 @@ class VAE(nn.Module):
 
 # Sanity check
 if __name__ == "__main__":
-    from vae.train_utils import VAEConfig
+    from specVAE.train_utils import VAEConfig
     from torchinfo import summary
     
     # 5M param VAE

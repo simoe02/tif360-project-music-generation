@@ -6,8 +6,8 @@ import torch
 import torch.nn as nn
 from torch.utils.data import DataLoader, Dataset
 
-from vae.train_utils import VAEConfig, load_checkpoint, kl_weight_at_epoch, save_checkpoint, get_device
-from vae.vae import VAE
+from specVAE.train_utils import VAEConfig, load_checkpoint, kl_weight_at_epoch, save_checkpoint, get_device
+from specVAE.vae import VAE
 
 def run_epoch(
     model: VAE,
@@ -190,7 +190,7 @@ def train(
 if __name__ == "__main__":
     from spec_dataset.dataset import SpecDataset
     from torch.utils.data import random_split, Subset
-    from vae.train_utils import get_device
+    from specVAE.train_utils import get_device
     
     cfg = VAEConfig(
         genres             = None,
