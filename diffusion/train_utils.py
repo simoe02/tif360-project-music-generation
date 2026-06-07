@@ -1,17 +1,18 @@
+from pathlib import Path
+from dataclasses import dataclass
+
 import torch
 import torch.nn as nn
-from pathlib import Path
 
-from dataclasses import dataclass, field
-from specVAE.vae import SpectrogramVAE
+from vae.vae import VAE
 
 @dataclass
 class DiffusionConfig:
     """
-    Config class for keeping track of configuration parameters during training of different models.
+    Config class for keeping track of configuration parameters during training.
     """
     # Data
-    genres: list[str]          = field(default_factory=lambda: ["Rock"])
+    genres: list[str] | None   = None
     clip_duration: int         = 5
     target_sr: int             = 24000  # Has to be fixed for use with BigVGAN
     n_fft: int                 = 1024   # Has to be fixed for use with BigVGAN
@@ -20,7 +21,6 @@ class DiffusionConfig:
     val_fraction: float        = 0.1
     test_fraction: float       = 0.1
     data_dir: Path             = Path("data")
-    use_small: bool            = False
     precomputed_dir: Path      = Path("spec_dataset/precomputed")
 
     # Diffusion U-Net
@@ -33,12 +33,12 @@ class DiffusionConfig:
     num_timesteps: int         = 1000
     schedule: str              = "cosine"     # "cosine" or "linear"
 
-    # Path to VAE checkpoint file. If None -> Latent diffusion
+    # Path to traied VAE model. If None -> Pixel diffusion
     vae_checkpoint: Path | None = None
 
     # Training
     epochs: int                = 100
-    batch_size: int            = 8      # Can use higher with latent diffusion?
+    batch_size: int            = 8      # Can use higher for LDM
     learning_rate: float       = 1e-4
     weight_decay: float        = 1e-5
     grad_clip: float           = 1.0
@@ -48,13 +48,13 @@ class DiffusionConfig:
     resume_from: Path | None   = None
 
     # DataLoader
-    num_workers: int           = 2       # Use higher with larger CPUs
+    num_workers: int           = 2
 
 
 def load_vae_for_latent_diffusion(
     checkpoint_path: Path,
     device: torch.device
-) -> tuple[SpectrogramVAE, float, int]:
+) -> tuple[VAE, float, int]:
     """
     Load a trained VAE for use in latent diffusion.
 
@@ -65,7 +65,7 @@ def load_vae_for_latent_diffusion(
     ckpt = torch.load(checkpoint_path, map_location=device, weights_only=False)
 
     vae_cfg = ckpt["config"]
-    vae = SpectrogramVAE(
+    vae = VAE(
         base_channels=vae_cfg.base_channels,
         latent_channels=vae_cfg.latent_channels,
     )

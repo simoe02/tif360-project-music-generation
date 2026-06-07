@@ -1,21 +1,20 @@
-import torch
-import torch.nn as nn
 from pathlib import Path
+from tqdm import tqdm
 import time
 
+import torch
+import torch.nn as nn
 from torch.utils.data import DataLoader, Dataset
-from tqdm import tqdm
 
-from specVAE.vae import SpectrogramVAE
-from diffusion.unet import DiffusionUNet
-from diffusion.diffusion_model import Diffusion
+from vae.vae import VAE
 from diffusion.train_utils import DiffusionConfig, load_vae_for_latent_diffusion, get_device, save_checkpoint, load_checkpoint
-
+from diffusion.diffusion_model import Diffusion
+from diffusion.unet import DiffusionUNet
 
 def run_epoch(
     model: DiffusionUNet,
     diffusion: Diffusion,
-    vae: SpectrogramVAE | None,
+    vae: VAE | None,
     latent_std: float | None,
     loader: DataLoader,
     optimiser: torch.optim.Optimizer | None,
@@ -70,7 +69,7 @@ def run_epoch(
 def train(
     model: DiffusionUNet,
     diffusion: Diffusion,
-    vae: SpectrogramVAE | None,
+    vae: VAE | None,
     latent_std: float | None,
     optimiser: torch.optim.Optimizer,
     train_set: Dataset,
@@ -160,14 +159,14 @@ def train(
             )
             print(f"   New best val loss: {best_val_loss:.4f} — saved best.pt")
 
-    print(f"\nTraining complete. Best val loss: {best_val_loss:.4f}")
+    print(f"Training complete. Best val loss: {best_val_loss:.4f}")
     return model
 
 
 # Run to train the diffusion model
 if __name__ == "__main__":
     from torch.utils.data import random_split, Subset
-    from spec_dataset.dataset import PrecomputedFMASpectrogramDataset
+    from spec_dataset.dataset import SpecDataset
 
     # Pixel-space diffusion
     # cfg = DiffusionConfig(
@@ -181,18 +180,18 @@ if __name__ == "__main__":
 
     # Latent diffusion
     cfg = DiffusionConfig(
-        vae_checkpoint = Path("specVAE/checkpoints/vae_rock_5M_40epoch_best.pt"),
+        vae_checkpoint = Path("specVAE/models/vae_small_5M_40epoch_best.pt"),
         base_channels  = 32,
         channel_mults  = (1, 2),
         attn_stages    = (0, 1),
         epochs         = 50,
         batch_size     = 16,
-        precomputed_dir= Path("spec_dataset/precomputed_rock")
+        precomputed_dir= Path("spec_dataset/precomputed_small")
     )
     
-    dataset = PrecomputedFMASpectrogramDataset(cfg.precomputed_dir)
+    dataset = SpecDataset(cfg.precomputed_dir)
     
-    # To use small subset for sanity check-training
+    # Use small subset for sanity check-training
     indices = [i for i in range(0, 100, 1)]
     dataset = Subset(dataset, indices)
     

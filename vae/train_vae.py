@@ -1,16 +1,16 @@
-import torch
-import torch.nn as nn
 from pathlib import Path
+from tqdm import tqdm
 import time
 
+import torch
+import torch.nn as nn
 from torch.utils.data import DataLoader, Dataset
-from tqdm import tqdm
 
-from specVAE.train_utils import VAEConfig, load_checkpoint, kl_weight_at_epoch, save_checkpoint, get_device
-from specVAE.vae import SpectrogramVAE
+from vae.train_utils import VAEConfig, load_checkpoint, kl_weight_at_epoch, save_checkpoint, get_device
+from vae.vae import VAE
 
 def run_epoch(
-    model: SpectrogramVAE,
+    model: VAE,
     loader: DataLoader,
     optimiser: torch.optim.Optimizer | None,
     kl_weight: float,
@@ -37,7 +37,7 @@ def run_epoch(
         bar = tqdm(loader, desc=desc, leave=False, dynamic_ncols=True)
         
         for mel_spec in bar:
-            # Add channel dim ad move to device
+            # Add channel dim and move to device
             x = mel_spec.unsqueeze(1).to(device)
 
             total, recon_l, kl_l, _ = model.loss(x, kl_weight=kl_weight)
@@ -71,14 +71,14 @@ def run_epoch(
 
 
 def train(
-    model: SpectrogramVAE, 
+    model: VAE, 
     optimiser: torch.optim.Optimizer, 
     train_set: Dataset, 
     val_set: Dataset,
     cfg: VAEConfig = VAEConfig(),
     device: torch.device | None = None,
     resume_from: Path | None = None
-) -> SpectrogramVAE:
+) -> VAE:
     
     if device is None:
         device = next(model.parameters()).device
@@ -167,11 +167,11 @@ def train(
         if val_metrics["loss"] < best_val_loss:
             best_val_loss = val_metrics["loss"]
             
-            # Compute latent_std (maybe use in diffusion later on)
+            # Compute latent_std (used in LDM)
             model.eval()
             mus = []
             with torch.no_grad():
-                for mel_spec in tqdm(train_loader, desc="computing latent_std", leave=False):
+                for mel_spec in tqdm(train_loader, desc="Computing latent_std", leave=False):
                     x = mel_spec.unsqueeze(1).to(device)
                     mus.append(model.encode(x).cpu())
             latent_std = torch.cat(mus).std().item()
@@ -183,41 +183,27 @@ def train(
             )
             print(f"   New best val loss: {best_val_loss:.4f} — saved best.pt")
 
-    print(f"\nTraining complete. Best val loss: {best_val_loss:.4f}")
+    print(f"Training complete. Best val loss: {best_val_loss:.4f}")
     return model
 
 # Run to train model
 if __name__ == "__main__":
-    from spec_dataset.dataset import PrecomputedFMASpectrogramDataset
+    from spec_dataset.dataset import SpecDataset
     from torch.utils.data import random_split, Subset
-    from specVAE.train_utils import get_device
+    from vae.train_utils import get_device
     
     cfg = VAEConfig(
-        genres             = ["classical", "instrumental"],
+        genres             = None,
         base_channels      = 32,
-        latent_channels    = 4,
-        epochs             = 50,
+        latent_channels    = 8,
+        epochs             = 20,
         batch_size         = 4,
-        learning_rate      = 1e-4,
-        weight_decay       = 1e-5,
-        kl_weight_start    = 1e-5,
-        kl_weight_end      = 5e-4,
-        kl_warmup_epochs   = 5,
-        num_workers        = 2
+        precomputed_dir    = Path("spec_dataset/precomputed_small")
     )
-    
-    device = torch.device("cpu")
-    
-    # best = torch.load("checkpoints/best_260519.pt", map_location=device, weights_only=False)
-    # cfg = best["config"]
-    # cfg.data_dir = Path("data")
-    # cfg.precomputed_dir = Path("precomputed")
-    # cfg.checkpoint_dir = Path("checkpoints")
-    # cfg.batch_size = 8
 
-    dataset = PrecomputedFMASpectrogramDataset(cfg.precomputed_dir)
+    dataset = SpecDataset(cfg.precomputed_dir)
     
-    # To use small subset for sanity check-training
+    # Use small subset for sanity check-training
     indices = [i for i in range(0, 100, 1)]
     dataset = Subset(dataset, indices)
 
@@ -226,7 +212,7 @@ if __name__ == "__main__":
 
     device = get_device()
     
-    model = SpectrogramVAE(
+    model = VAE(
         base_channels=cfg.base_channels,
         latent_channels=cfg.latent_channels
     ).to(device)

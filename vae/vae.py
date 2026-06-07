@@ -128,7 +128,7 @@ class Decoder(nn.Module):
         return self.head(h)
 
 
-class SpectrogramVAE(nn.Module):
+class VAE(nn.Module):
     """
     Final VAE.
 
@@ -214,12 +214,12 @@ class SpectrogramVAE(nn.Module):
 
 # Sanity check
 if __name__ == "__main__":
-    from specVAE.train_utils import VAEConfig
+    from vae.train_utils import VAEConfig
     from torchinfo import summary
     
     # 5M param VAE
     cfg = VAEConfig(base_channels=64, latent_channels=8, batch_size=16)
-    model = SpectrogramVAE(base_channels=cfg.base_channels, latent_channels=cfg.latent_channels)
+    model = VAE(base_channels=cfg.base_channels, latent_channels=cfg.latent_channels)
     
     H, W = 100, 472
     

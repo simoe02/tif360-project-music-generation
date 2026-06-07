@@ -1,9 +1,9 @@
 import math
+from tqdm import tqdm
+
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-from tqdm import tqdm
-
 
 def cosine_alpha_bars(T: int, s: float = 0.008) -> torch.Tensor:
     """

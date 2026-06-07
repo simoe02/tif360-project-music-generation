@@ -4,7 +4,7 @@ import soundfile as sf
 from pathlib import Path
 
 import torchaudio.transforms as T
-from specVAE.train_utils import VAEConfig
+from vae.train_utils import VAEConfig
 
 class BigVGANVocoder:
     """
