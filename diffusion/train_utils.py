@@ -25,6 +25,7 @@ class DiffusionConfig:
 
     # Diffusion U-Net
     base_channels: int                  = 32
+    latent_channels: int                = 8
     channel_mults: tuple[int, ...]      = (1, 2, 4)
     attn_stages: tuple[int, ...]        = (2,)
     time_emb_dim: int                   = 256

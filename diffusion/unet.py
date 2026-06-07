@@ -44,7 +44,7 @@ class ResBlock(nn.Module):
         groups_out = min(32, out_ch)
 
         self.norm1 = nn.GroupNorm(groups_in, in_ch)
-        self.conv1 = nn.Conv2d(in_ch, out_ch, 3, padding=1, bias=False)
+        self.conv1 = nn.Conv2d(in_ch, out_ch, 3, padding=1, bias=False) # Bias does nothing because of Groupnorm
 
         self.time_proj = nn.Linear(time_emb_dim, out_ch)
 
@@ -113,9 +113,6 @@ class UpBlock(nn.Module):
     """
     Upsample by 2 -> match skip's spatial shape -> concat skip -> ResBlock (+ optional attn)
 
-    The upsampled feature can differ from the skip by one pixel when the input
-    sizes aren't powers of two (e.g. W=431), so we interpolate to the skips shape before concatenating.
-
     Input shapes:  
         x: (B, in_ch, H, W),
         skip: (B, skip_ch, 2H, 2W)
@@ -136,8 +133,11 @@ class UpBlock(nn.Module):
 
     def forward(self, x: torch.Tensor, skip: torch.Tensor, t_emb: torch.Tensor) -> torch.Tensor:
         h = self.up(x)
+        
+        # Interpolate if shapes doesn't match
         if h.shape[-2:] != skip.shape[-2:]:
             h = F.interpolate(h, size=skip.shape[-2:], mode="nearest")
+            
         h = torch.cat([h, skip], dim=1)
         return self.attn(self.res(h, t_emb))
 
@@ -211,8 +211,8 @@ class DiffusionUNet(nn.Module):
 
     def forward(self, x: torch.Tensor, t: torch.Tensor) -> torch.Tensor:
         """
-        x : (B, in_ch, H, W), noisy input
-        t : (B,) , integer timesteps in [0, T)
+        x: (B, in_ch, H, W), noisy input
+        t: (B,) , integer timesteps in [0, T)
         Returns predicted noise of the same shape as x.
         """
         input_shape = x.shape[-2:]
@@ -249,19 +249,19 @@ if __name__ == "__main__":
     cfg = DiffusionConfig()
 
     # Pixel-space: noise prediction on raw mel spectrograms (1, 100, 472)
-    # print("Pixel-space UNet:")
-    # model_px = DiffusionUNet(
-    #     in_channels=1,
-    #     base_channels=32,
-    #     channel_mults=(1, 2, 4),
-    #     attn_stages=(2,), # attention only at bottleneck
-    # )
-    # x_px = torch.randn(cfg.batch_size, 1, 100, 472)
-    t    = torch.randint(0, 1000, (cfg.batch_size,))
-    # summary(model_px, input_data=(x_px, t))
+    print("Pixel-space UNet:")
+    model_px = DiffusionUNet(
+        in_channels=1,
+        base_channels=32,
+        channel_mults=(1, 2, 4),
+        attn_stages=(2,), # attention only at bottleneck
+    )
+    x_px = torch.randn(cfg.batch_size, 1, 100, 472)
+    t = torch.randint(0, 1000, (cfg.batch_size,))
+    summary(model_px, input_data=(x_px, t))
 
-    # out_px = model_px(x_px, t)
-    # print(f"\nPixel-space output shape: {out_px.shape}  (expect [{cfg.batch_size}, 1, 100, 472])")
+    out_px = model_px(x_px, t)
+    print(f"\nPixel-space output shape: {out_px.shape}  (expect [{cfg.batch_size}, 1, 100, 472])")
 
     # Latent-space: noise prediction on VAE latents (latent_channels, 13, 59)
     print()
@@ -276,4 +276,4 @@ if __name__ == "__main__":
     summary(model_lat, input_data=(x_lat, t))
 
     out_lat = model_lat(x_lat, t)
-    print(f"\nLatent-space output shape: {out_lat.shape}  (expect [{cfg.batch_size}, 4, 13, 59])")
+    print(f"\nLatent-space output shape: {out_lat.shape}  (expect [{cfg.batch_size}, {cfg.latent_channels}, 13, 59])")

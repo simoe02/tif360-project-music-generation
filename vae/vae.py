@@ -7,8 +7,8 @@ class ResBlock(nn.Module):
     Residual block (pre-norm activation) with a skip connection:
         GN -> GELU -> Conv -> GN -> GELU -> Conv -> + skip
     
-        Input shape: (B, C, H, W)
-        Output shape: (B, C, H, W)    
+    Input shape: (B, C, H, W)
+    Output shape: (B, C, H, W)    
     """
     def __init__(self, channels: int) -> None:
         super().__init__()
@@ -39,7 +39,7 @@ class DownBlock(nn.Module):
         
         self.conv = nn.Sequential(
             nn.Conv2d(in_ch, out_ch, 1, bias=False),
-            ResBlock(out_ch), # Maybe add GELE and GN after
+            ResBlock(out_ch),
             nn.Conv2d(out_ch, out_ch, 3, stride=2, padding=1, bias=False)
         )
         
@@ -51,8 +51,8 @@ class UpBlock(nn.Module):
     """
     Upsample by 2 -> Channel Proj -> ResBlock
     
-    Input shape: (B, in_ch, input_height, input_width)
-    Output shape: (B, out_ch, input_height * 2, input_width * 2)
+    Input shape: (B, in_ch, H, W)
+    Output shape: (B, out_ch, 2H, 2W)
     """
     def __init__(self, in_ch: int, out_ch: int) -> None:
         super().__init__()
@@ -130,15 +130,14 @@ class Decoder(nn.Module):
 
 class VAE(nn.Module):
     """
-    Final VAE.
+    Variational Autoencoder for operation on spectrograms.
 
-    base_channels   Determines number of channels in all convolutions. Higher means more
-    parameters but maybe better reconstruction.
-    latent_channels Number of channels in the latent space (bottleneck) 
+    base_channels (C):      Determines number of channels in convolutions
+    latent_channels (C_lat):    Number of channels in the latent space (bottleneck) 
     
-    Shape of latent space: (latent_channels, H/8, W/8)
+    Shape of latent space: (C_lat, H/8, W/8)
     """
-    def __init__(self, base_channels: int = 16, latent_channels: int = 4) -> None:
+    def __init__(self, base_channels: int = 32, latent_channels: int = 8) -> None:
         super().__init__()
         
         self.encoder = Encoder(base_channels, latent_channels)
@@ -155,7 +154,7 @@ class VAE(nn.Module):
 
     def forward(self, x: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
         """
-        x : (B, 1, H, W)
+        x: (B, 1, H, W)
         Returns (recon, mu, log_var)
         """
         mu, log_var = self.encoder(x)
@@ -199,7 +198,7 @@ class VAE(nn.Module):
     ) -> torch.Tensor:
         """
         Sample n spectrograms from the prior N(0, I).
-        latent_shape = (latent_channels, H/8, W/8)
+        latent_shape = (C_lat, H/8, W/8)
         """
         z = torch.randn(n, *latent_shape, device=device)
         return self.decoder(z)
@@ -237,6 +236,6 @@ if __name__ == "__main__":
     print(f"Recon loss: {recon_l.item():.4f}")
     print(f"KL loss: {kl_l.item():.4f}")
 
-    sample = model.sample(latent_shape=(cfg.latent_channels, 13, 59), n=2)
-    print(f"Sampled: {sample.shape}")
+    sample = model.sample(latent_shape=(cfg.latent_channels, 13, 59), n=cfg.batch_size)
+    print(f"Sample shape: {sample.shape} (expect [{cfg.batch_size}, 4, 13, 59])")
     

@@ -7,7 +7,7 @@ import torch.nn.functional as F
 
 def cosine_alpha_bars(T: int, s: float = 0.008) -> torch.Tensor:
     """
-    Cosine noise schedule (Improved DDPM, Nichol & Dhariwal 2021).
+    Cosine noise schedule.
 
     Returns a length-(T+1) tensor of alpha_bar values with alpha_bars[0] = 1.
     """
@@ -18,7 +18,7 @@ def cosine_alpha_bars(T: int, s: float = 0.008) -> torch.Tensor:
 
 
 def linear_betas(T: int, beta_start: float = 1e-4, beta_end: float = 0.02) -> torch.Tensor:
-    """Linear beta schedule (original DDPM)."""
+    """Linear beta schedule."""
     return torch.linspace(beta_start, beta_end, T)
 
 
@@ -32,9 +32,7 @@ class Diffusion(nn.Module):
         loss = MSE(epsilon_hat, epsilon)
 
     Works the same for pixel-space diffusion (x is a spectrogram) and 
-    latent-space diffusion (x is a VAE latent code).
-
-    Buffers (alpha_bars etc) are registered so .to(device) moves them.
+    latent-space diffusion (x is a VAE latent).
     """
     def __init__(
         self,
@@ -116,8 +114,8 @@ class Diffusion(nn.Module):
         DDIM sampling. Samples in num_steps steps regardless of training T.
 
         shape:     full output shape, e.g. (B, 1, 100, 472) for pixel-space
-                   or (B, 4, 13, 59) for latent-space.
-        num_steps: number of denoising steps (typically 20-100).
+                    or (B, C_lat, 13, 59) for latent-space.
+        num_steps: number of denoising steps.
         eta:       0.0 = deterministic DDIM, 1.0 = stochastic (DDPM-like).
         clip_x0:   if not None, clip the x_0 prediction to [-clip_x0, clip_x0]
                     at every step. Helps for undertrained models where
@@ -128,8 +126,6 @@ class Diffusion(nn.Module):
         """
         model.eval()
 
-        # Pick num_steps + 1 evenly-spaced timestep indices in [0, T-1].
-        # We iterate from the noisiest (t = T-1) down to the cleanest (t = 0).
         step_indices = torch.linspace(0, self.T - 1, num_steps + 1).long().to(device)
 
         # Random noise
