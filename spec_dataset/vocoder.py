@@ -1,29 +1,31 @@
-import sys
-import torch
-import soundfile as sf
 from pathlib import Path
 
+import torch
 import torchaudio.transforms as T
+import soundfile as sf
+
 from vae.train_utils import VAEConfig
+
+# Import BigVGAN and mel transform from cloned repo in local dir
+# If not there run: git clone https://github.com/NVIDIA/BigVGAN.git
+import sys
+_BIGVGAN_DIR = Path(__file__).parent.parent / "BigVGAN"
+if str(_BIGVGAN_DIR) not in sys.path:
+    sys.path.insert(0, str(_BIGVGAN_DIR))
+from bigvgan import BigVGAN
 
 class BigVGANVocoder:
     """
     HiFi-GAN-family neural vocoder trained on diverse audio including music.
-    Wraps nvidia/bigvgan_v2_44khz_128band_512x.
+    Uses nvidia/bigvgan_v2_44khz_128band_512x.
     """
     def __init__(self, device: torch.device | str = "cpu") -> None:
         
-        # Import BigVGAN model
-        _BIGVGAN_DIR = Path(__file__).parent / "BigVGAN"
-        if str(_BIGVGAN_DIR) not in sys.path:
-            sys.path.insert(0, str(_BIGVGAN_DIR))
-        from bigvgan import BigVGAN
-
         self.model = BigVGAN.from_pretrained(
             "nvidia/bigvgan_v2_24khz_100band_256x",
-            use_cuda_kernel=False,  # set True only if you compiled their CUDA kernels
+            use_cuda_kernel=False,
         )
-        self.model.remove_weight_norm()  # important — speeds up inference and matches training
+        self.model.remove_weight_norm()  # Speeds up inference and matches training
         self.model.eval()
         self.model.to(device)
         self.device = device
@@ -34,7 +36,7 @@ class BigVGANVocoder:
     def __call__(self, log_mel: torch.Tensor) -> torch.Tensor:
         """
         log_mel: (n_mels, T) or (B, n_mels, T), natural-log amplitude mel
-        returns: (T_audio,) or (B, T_audio) waveform at 44100 Hz, in [-1, 1]
+        returns: (T_audio,) or (B, T_audio) waveform at 24kHz, in [-1, 1]
         """
         single = log_mel.dim() == 2
         if single:
@@ -59,7 +61,7 @@ class BigVGANVocoder:
         return mel_norm * std + mean
 
 
-# Old vocoder, not that great
+# Deterministic vocoder GriffinLim, not that great
 def mel_to_waveform(
     mel_spec: torch.Tensor, 
     mean: torch.Tensor | float, 
@@ -92,3 +94,8 @@ def mel_to_waveform(
         print(f"Saved audio file at {"waveform.wav"}")
     
     return waveform
+
+if __name__ == "__main__":
+    from spec_dataset.dataset import SpecDataset
+    
+    data = SpecDataset(Path("spec_dataset/precomputed_small"))
