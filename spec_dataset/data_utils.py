@@ -1,12 +1,10 @@
-import matplotlib.pyplot as plt
+from pathlib import Path
+from tqdm import tqdm
+
 import pandas as pd
-import numpy as np
 import torchaudio
 import torch
 import ast
-import librosa
-from pathlib import Path
-from tqdm import tqdm
 
 # Import BigVGAN and mel transform from cloned repo in local dir
 # If not there run: git clone https://github.com/NVIDIA/BigVGAN.git
@@ -19,18 +17,16 @@ from bigvgan import BigVGAN
 
 # Constants from FMA Dataset
 SAMPLING_RATE = 44100
-TRACK_DURATION = 30        
-
+TRACK_DURATION = 30
 
 def precompute_spectrograms(
-    clip_duration: float,  
-    genres: list[str], 
+    clip_duration: float = 5,  
+    genres: list[str] | None = None, 
     data_dir: Path = Path("data"),
     precomputed_dir: Path = Path("spec_dataset/precomputed"), 
-    use_small: bool = False
 ) -> None:
     """
-    Precomputes spectrograms and stores in output_dir. Uses "get_mel_spectrogram" 
+    Precomputes spectrograms and stores in precomputed_dir. Uses "get_mel_spectrogram" 
     from BigVGAN for optimal compatability with vocoder.
     """
     # TODO: Maybe add overlapping clips
@@ -40,7 +36,7 @@ def precompute_spectrograms(
         "nvidia/bigvgan_v2_24khz_100band_256x", use_cuda_kernel=False
     )
     h = model.h
-    del model  # only needed for h; free the weights
+    del model  # Only need for h, free the weights
 
     resampler = torchaudio.transforms.Resample(SAMPLING_RATE, h.sampling_rate)
     
@@ -50,11 +46,11 @@ def precompute_spectrograms(
     target_frames = ((samples_per_clip // h.hop_size) + 7) // 8 * 8
     samples_per_clip = target_frames * h.hop_size
     
-    num_clips = TRACK_DURATION // clip_duration
+    num_clips = int(TRACK_DURATION // clip_duration)
 
     precomputed_dir.mkdir(parents=True, exist_ok=True)
     
-    if use_small:
+    if genres == None:
         audio_root = data_dir / "fma_small"
         paths = [path for path in audio_root.rglob("*") if path.is_file()]
     else:
@@ -63,8 +59,8 @@ def precompute_spectrograms(
     skipped = 0
     saved = 0
 
-    for path in tqdm(paths, desc="Precomputing"):
-        # Verify
+    for path in tqdm(paths, desc="Precomputing spectrograms"):
+        # Verify clip
         try:
             waveform, sr = torchaudio.load(path)
         except Exception:
@@ -74,7 +70,7 @@ def precompute_spectrograms(
         # Stereo -> Mono
         waveform = waveform.mean(dim=0)
         
-        # Make sure sr is correct (should always be)
+        # Resample to target_sr
         if sr != h.sampling_rate:
             waveform = resampler(waveform)
 
@@ -90,7 +86,7 @@ def precompute_spectrograms(
             # Clamp to aviod warning from get_mel_spectrogram
             clip = clip.clamp(-1.0, 1.0) 
 
-            mel = get_mel_spectrogram(clip.unsqueeze(0), h).squeeze(0)  # (128, 432)
+            mel = get_mel_spectrogram(clip.unsqueeze(0), h).squeeze(0)
 
             out_path = precomputed_dir / f"{path.stem}_clip{clip_idx:02d}.pt"
             
@@ -181,31 +177,17 @@ def verify_paths(paths: list[Path]) -> list[Path]:
     return good
 
     
-def plot_spectogram(spec: torch.Tensor, target_sr: int, hop_length: int) -> None:
-    spec_np = spec.detach().squeeze().numpy()
-    
-    librosa.display.specshow(
-        spec_np,
-        sr=target_sr,
-        hop_length=hop_length,
-        x_axis="time",
-        y_axis="mel",
-        cmap="magma"
-    )
-
-    plt.colorbar()
-    plt.title("Mel Spectrogram")
-    plt.tight_layout()
-    plt.show()
-    
-    
 if __name__ == "__main__":
+    # Precompute whole small dataset
     precompute_spectrograms(
         clip_duration=5,
-        genres=["rock"],
-        use_small=True, 
+        genres=None,
         precomputed_dir= Path("spec_dataset/precomputed_small")
     )
     
-    # paths = find_tracks_from_genre("rock", verify=False)
-    # print(paths[0])
+    # Precompute rock clips from medium dataset
+    # precompute_spectrograms(
+    #     clip_duration=5,
+    #     genres=["rock"],
+    #     precomputed_dir= Path("spec_dataset/precomputed_rock")
+    # )
