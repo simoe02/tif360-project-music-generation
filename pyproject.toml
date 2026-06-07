@@ -1,33 +1,21 @@
 [project]
 name = "tif360-project-music-generation"
 version = "0.1.0"
-description = "Add your description here"
+description = "PyTorch implementation of music generation models (VAE, DM, LDM) using the FMA Dataset and BigVGAN vocoder."
 readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [
-    "auraloss>=0.4.0",
-    "dataset>=2.0.0",
-    "dotenv>=0.9.9",
     "huggingface-hub<0.26",
     "ipykernel>=7.2.0",
+    "jupyter>=1.1.1",
     "librosa>=0.8.1",
     "matplotlib>=3.10.9",
-    "ninja>=1.13.0",
-    "nnaudio>=0.3.4",
     "numpy>=2.4.4",
     "pandas>=3.0.3",
-    "pesq>=0.0.4",
-    "pip>=26.1.1",
-    "pydot>=4.0.1",
     "pyqt5>=5.15.11",
-    "scikit-learn>=1.8.0",
-    "scipy>=1.17.1",
-    "seaborn>=0.13.2",
     "soundfile>=0.13.1",
-    "tensorboard>=2.20.0",
     "torch>=2.11.0",
     "torchaudio>=2.11.0",
-    "torchcodec>=0.11.1",
     "torchinfo>=1.8.0",
     "tqdm>=4.67.3",
 ]
